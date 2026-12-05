@@ -541,15 +541,30 @@ def grid_topdown(xs, dfun):
 
 
 LIDHW = FR["hole_half_width"] + OV
-xs_lid = np.linspace(-LIDHW, LIDHW, 41)
+FRC = FR["rear_corner_radius"]
+
+
+def xs_edge_dense(hw, n):
+    u = np.linspace(-1, 1, n)
+    return hw * (0.45 * u + 0.55 * np.sin(u * math.pi / 2))     # denser toward the sides (corner fillets)
+
+
+def rear_round(x, hw, rear, r):
+    """rear edge with a plan-view fillet of radius r at |x| = hw (all three outlines share the centre)"""
+    ex = abs(x) - (hw - r)
+    return rear - (r - math.sqrt(max(r * r - ex * ex, 0.0))) if ex > 0 else rear
+
+
+xs_lid = xs_edge_dense(LIDHW, 49)
 _df = np.array([d_front(x) for x in xs_lid])
 _df = gsmooth(np.maximum(_df, _df[::-1]), 3.0)                 # symmetric, smooth front edge (no stair-steps)
 DFRONT = {round(x, 6): float(v) for x, v in zip(xs_lid, _df)}
-P_lid_f, _ = grid_topdown(xs_lid, lambda x: np.linspace(DFRONT[round(x, 6)], LID_F_REAR, 41))
-P_rec_f, Dr_f = grid_topdown(np.linspace(-(LIDHW + GAP), LIDHW + GAP, 41),
-                             lambda x: np.linspace(float(np.interp(x * LIDHW / (LIDHW + GAP), xs_lid, _df)) - GAP, REC_F_REAR, 41))
-P_hole_f, Dh_f = grid_topdown(np.linspace(-FR["hole_half_width"], FR["hole_half_width"], 33),
-                              lambda x: np.linspace(FR["hole_front_d"], HOLE_F_REAR, 25))
+P_lid_f, _ = grid_topdown(xs_lid, lambda x: np.linspace(DFRONT[round(x, 6)], rear_round(x, LIDHW, LID_F_REAR, FRC), 41))
+P_rec_f, Dr_f = grid_topdown(xs_edge_dense(LIDHW + GAP, 49),
+                             lambda x: np.linspace(float(np.interp(x * LIDHW / (LIDHW + GAP), xs_lid, _df)) - GAP,
+                                                   rear_round(x, LIDHW + GAP, REC_F_REAR, FRC + GAP), 41))
+P_hole_f, Dh_f = grid_topdown(xs_edge_dense(FR["hole_half_width"], 41),
+                              lambda x: np.linspace(FR["hole_front_d"], rear_round(x, FR["hole_half_width"], HOLE_F_REAR, FRC - OV), 25))
 
 # ---------------- trunk (centreline-normal projection, wraps over the deck edge)
 TR = ST["trunk"]
@@ -753,9 +768,10 @@ def band(path_pts, normals, half_w, h0, h1):
     P = np.array(path_pts); N = np.array(normals)
     T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-12
     HWs = np.broadcast_to(np.asarray(half_w, float), (len(P),))
-    for p, n, t, hw in zip(P, N, T, HWs):
+    H1s = np.broadcast_to(np.asarray(h1, float), (len(P),))
+    for p, n, t, hw, h1_ in zip(P, N, T, HWs, H1s):
         sdir = np.cross(n, t); sdir /= np.linalg.norm(sdir) + 1e-12
-        for h in (h0, h1):
+        for h in (h0, max(h1_, h0 + 1e-5)):
             V.append(p - sdir * hw + n * h); V.append(p + sdir * hw + n * h)
     m = len(P)
     q = lambda j, k: 4 * j + k
@@ -777,6 +793,9 @@ def strip_object(name, segs, mat):
 
 
 PW = GH["pillar_widths"]
+# A-pillar foot = end of the windscreen lower-edge curve, on an INTEGER canopy row so the cowl strip's side
+# edge lands exactly on the body's ring vertices (exact weld, no chord slivers)
+R_A0 = float(round(row_of_d(D_WS + BS["cabin_crown_ramp_front"])))
 SZ_RAIL = GH["rail_height_fraction"]
 PHI_RAIL = math.degrees(math.asin(SZ_RAIL ** (MEXP / 2)))
 C_RAIL = PHI_RAIL / 180 * NT
@@ -795,12 +814,14 @@ def on_glass(rf, cf):
     return (np.array(h[0]) if h[0] is not None else p), n
 
 
-def pillar_band(path, wdt):
+def pillar_band(path, wdt, taper=None):
     pts, nrms = zip(*[on_glass(rf, cf) for rf, cf in path])
     N = np.array(nrms)
     N = np.stack([gsmooth(N[:, k], 4.0) for k in range(3)], 1)          # no width wobble from facet normals
     N /= np.linalg.norm(N, axis=1)[:, None]
-    return band(pts, N, np.asarray(wdt) / 2, 0.0004, GH["pillar_thickness"])
+    th = GH["pillar_thickness"] if taper is None else 0.0004 + (GH["pillar_thickness"] - 0.0004) * np.asarray(taper)
+    wd = np.asarray(wdt) if taper is None else np.asarray(wdt) * (0.45 + 0.55 * np.asarray(taper))
+    return band(pts, N, wd / 2, 0.0004, th)
 
 
 for side_c in (C_RAIL, NT - C_RAIL):
@@ -810,7 +831,7 @@ for side_c in (C_RAIL, NT - C_RAIL):
     # it (zero slope where they meet -> no kinks), steep where it lands on the shoulder at cowl / rear deck
     # the pillars land where the shoulder has reached the beltline (end of the cabin crown ramps); ahead of /
     # behind that the glass base still dips into the cowl / rear deck and a band there would cut the body
-    r0 = row_of_d(D_WS + BS["cabin_crown_ramp_front"])
+    r0 = R_A0
     r1 = RLAST - GH["sail"]["rail_end_rows"]
     rWE = row_of_d(GH["sail"]["window_end_d"])
     rows_ = np.linspace(r0, r1, NPS * 2)
@@ -821,7 +842,9 @@ for side_c in (C_RAIL, NT - C_RAIL):
         wd_.append(PW["roof_rail"] + (PW["A"] - PW["roof_rail"]) * wa + (PW["C"] - PW["roof_rail"]) * wc)
         e = math.sin(0.5 * math.pi * (rf - r0) / (rA - r0)) if rf < rA else 1.0
         cols_.append(base_c + (side_c - base_c) * e)
-    pillars.append(pillar_band(list(zip(rows_, cols_)), np.array(wd_)))
+    tl = GH["pillar_end_taper_rows"]                             # ends fade into the body: no square block
+    tap = [smoothstep((rf - r0) / tl) * smoothstep((r1 - rf) / tl) for rf in rows_]
+    pillars.append(pillar_band(list(zip(rows_, cols_)), np.array(wd_), tap))
     pillars.append(pillar_band([(rB, base_c + t * (side_c - base_c)) for t in np.linspace(0, 1, 40)], PW["B"]))
 pillar_ob = strip_object("pillars", pillars, MAT["paint"])
 
@@ -834,21 +857,6 @@ pillar_ob = strip_object("pillars", pillars, MAT["paint"])
 SL = GH["sail"]; GGR = GH["grid"]
 D_WE = SL["window_end_d"]
 R_WE = row_of_d(D_WE)
-R_A0 = row_of_d(D_WS + BS["cabin_crown_ramp_front"])
-
-
-def c_belt(rf):
-    """columns (from the side edge) over which the glass lies below the beltline"""
-    if canopy_eval(rf, 0.0)[0][2] >= BELT - 1e-4:
-        return 0.0
-    lo, hi = 0.0, C_RAIL
-    if canopy_eval(rf, hi)[0][2] < BELT:
-        return hi
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        if canopy_eval(rf, mid)[0][2] < BELT: lo = mid
-        else: hi = mid
-    return hi
 
 
 def quarter(d, radius, frac):
@@ -857,35 +865,64 @@ def quarter(d, radius, frac):
     return frac * (1 - math.sqrt(max(0.0, 1 - t * t)))
 
 
-rf_set = set(np.round(np.arange(0, RLAST + 1e-9, 1.0), 6))
-rf_set |= set(np.round(np.arange(0, R_A0 + 1.0, 0.5), 6))                         # finer at the cowl wedge
+# windscreen lower edge = ONE smooth symmetric curve r_ws(c) in canopy (row, column) space: gently arched
+# across the car, turning up with a soft radius into each A-pillar foot (row R_A0 at the side edge).
+# The rows below it are bent to follow it exactly (cowl strip = paint), so the glass/paint border is an
+# exact edge loop, not a row staircase.
+CW = GH["cowl"]
+R_C = row_of_d(D_WS + CW["centre_d_above_base"])
+
+
+def r_ws(c):
+    u = min(abs(c - NT / 2) / (NT / 2), 1.0)                  # 0 = centre line, 1 = side edge (A-pillar foot)
+    t = min(max((u - CW["corner_start"]) / (1 - CW["corner_start"]), 0.0), 1.0)
+    q = 1 - math.sqrt(max(0.0, 1 - t * t))                    # quarter-circle turn-up into the pillar foot
+    f = CW["arch"] * u * u + (1 - CW["arch"]) * q
+    return R_C + (R_A0 - R_C) * f
+
+
+R_M = float(math.ceil(R_A0) + 1)                             # back on plain canopy rows from here on
+rf_set = set(np.round(np.arange(R_M, RLAST + 1e-9, 1.0), 6))
 ra_ = row_of_d(D_WE - max(SL["upper_corner_radius"], SL["lower_corner_radius"]) - 0.02)
 rf_set |= set(np.round(np.arange(ra_, R_WE, 0.25), 6)) | {round(R_WE, 6)}            # finer round the corners
-RFS = sorted(v for v in rf_set if 0 <= v <= RLAST)
+RFS_C = sorted(v for v in rf_set if R_M < v <= RLAST)
 NFc, NSc, NRc = GGR["fill_cols"], GGR["side_cols"], GGR["roof_cols"]
-gv = []
-for rf in RFS:
-    d = float(np.interp(rf, np.arange(len(ROWS)), STN[K_WS:K_RG + 1]))
-    hb = min(c_belt(rf) / C_RAIL, 0.85) if rf < R_A0 else 0.0
-    h_lo = max(hb, quarter(d, SL["lower_corner_radius"], SL["lower_corner_frac"]))
+
+
+def columns(d):
+    h_lo = quarter(d, SL["lower_corner_radius"], SL["lower_corner_frac"])
     h_hi = 1.0 - quarter(d, SL["upper_corner_radius"], SL["upper_corner_frac"])
     cs = list(np.linspace(0, h_lo, NFc + 1)) + list(np.linspace(h_lo, h_hi, NSc + 1)[1:]) + list(np.linspace(h_hi, 1, NFc + 1)[1:])
     cs = [c * C_RAIL for c in cs]
-    cs = cs + list(np.linspace(C_RAIL, NT - C_RAIL, NRc + 1)[1:-1]) + [NT - c for c in reversed(cs)]
-    gv.append([canopy_eval(rf, c)[0] for c in cs])
-GV = np.array(gv); NC = GV.shape[1]
+    return cs + list(np.linspace(C_RAIL, NT - C_RAIL, NRc + 1)[1:-1]) + [NT - c for c in reversed(cs)]
+
+
+CS0 = columns(D_WS)
+RWS = [r_ws(c) for c in CS0]
+NA = int(R_A0) * CW["strip_rows_per_row"]                  # side-edge rows: integer/half rows only
+NB = int(R_M - R_A0) * CW["blend_rows_per_row"]
+row_specs = [("cowl", [rw * j / NA for rw in RWS], CS0) for j in range(NA + 1)]
+row_specs += [("glass", [rw + (R_M - rw) * j / NB for rw in RWS], CS0) for j in range(1, NB + 1)]
+for rf in RFS_C:
+    d = float(np.interp(rf, np.arange(len(ROWS)), STN[K_WS:K_RG + 1]))
+    row_specs.append(("glass", [rf] * len(CS0), columns(d)))
+GV = np.array([[canopy_eval(r_, c)[0] for r_, c in zip(rr, cs)] for _, rr, cs in row_specs]); NC = GV.shape[1]
 SEGS = [("lo", NFc), ("win", NSc), ("hi", NFc), ("roof", NRc), ("hi", NFc), ("win", NSc), ("lo", NFc)]
 col_kind = [k for k, n in SEGS for _ in range(n)]
 glass_f, paint_f = [], []
-for r in range(len(RFS) - 1):
+for r in range(len(row_specs) - 1):
+    r_lo = row_specs[r][1][0]
     for i in range(NC - 1):
         a = r * NC + i
         f = (a, a + 1, a + NC + 1, a + NC)
         k = col_kind[i]
-        if k == "roof" or (k == "win" and RFS[r] < R_WE - 1e-6):
+        if row_specs[r][0] == "cowl":
+            paint_f.append(f)
+        elif k == "roof" or (k == "win" and r_lo < R_WE - 1e-6):
             glass_f.append(f)
         else:
             paint_f.append(f)
+RFS = [rs[1][0] for rs in row_specs]
 GVb = [cb(p) for p in GV.reshape(-1, 3)]
 
 
@@ -908,7 +945,7 @@ except Exception: pass
 shade_smooth(glass)
 gh_paint = sub_object("greenhouse_paint", paint_f, MAT["paint"], True)
 print("GREENHOUSE rows", len(RFS), "cols", NC, "glass faces", len(glass_f), "paint faces", len(gh_paint.data.polygons),
-      "c_belt(0)", round(c_belt(0.0), 3), "C_RAIL", round(C_RAIL, 3))
+      "R_C", round(R_C, 2), "R_A0", round(R_A0, 2), "C_RAIL", round(C_RAIL, 3))
 
 
 # ---------------- mirrors (compact wing housings on short stalks, at the door top / A-pillar base)
@@ -1204,7 +1241,98 @@ marker["side"] = "car-left (x<0)"
 marker.hide_render = True                    # data marker only: never appears in renders
 
 # ============================================================== finish body_shell
-join(body, [pillar_ob, groove, gh_paint] + well_parts)
+gh_paint.data.attributes.new("gh", "INT", "POINT").data.foreach_set("value", [1] * len(gh_paint.data.vertices))
+join(body, [gh_paint])
+
+
+def weld_seam(ob, eps=2e-5, tol=None):
+    """two-way weld of the body-colour canopy parts (vertex attr 'gh' = 1) onto the body's open edge:
+    body edges are split at canopy vertices, canopy chords are split at body vertices (chord vs polyline),
+    and the pairs are welded explicitly -> one surface, shared normals, no sliver gaps"""
+    from mathutils.kdtree import KDTree
+    tol = tol or GH["cowl"]["weld_tolerance"]
+    bm = bm_of(ob)
+    L = bm.verts.layers.int.get("gh")
+    gh = lambda v: v[L] == 1
+
+    def bedges(side):
+        return [e for e in bm.edges if e.is_boundary and gh(e.verts[0]) == side and gh(e.verts[1]) == side]
+
+    def split_onto(edges, targets, tol_, tmap, key_new):
+        kd = KDTree(len(targets))
+        for i, q in enumerate(targets): kd.insert(q.co, i)
+        kd.balance()
+        n = 0
+        for e in edges:
+            a, b = e.verts[0].co.copy(), e.verts[1].co.copy(); ln = (b - a).length
+            if ln < 1e-7: continue
+            hits = []
+            for _, i, _ in kd.find_range((a + b) / 2, ln / 2 + tol_):
+                q = targets[i]; t = (q.co - a).dot(b - a) / (ln * ln)
+                if 1e-3 < t < 1 - 1e-3 and (a + (b - a) * t - q.co).length < tol_ and q not in tmap.values() and q not in tmap:
+                    hits.append((t, q))
+            cur, v0, v1, pt = e, e.verts[0], e.verts[1], 0.0
+            for t, q in sorted(hits, key=lambda h: h[0]):
+                ne, nv = bmesh.utils.edge_split(cur, v0, (t - pt) / (1 - pt))
+                cur = ne if v1 in ne.verts else cur
+                v0, pt = nv, t
+                if key_new: tmap[nv] = q
+                else: tmap[q] = nv
+                n += 1
+        return n
+
+    tmap = {}
+    g_b = list({v for e in bedges(True) for v in e.verts})
+    b_b = list({v for e in bedges(False) for v in e.verts})
+    kd = KDTree(len(b_b))
+    for i, q in enumerate(b_b): kd.insert(q.co, i)
+    kd.balance()
+    for v in g_b:                                             # canopy vertex already on a body vertex
+        hit = kd.find(v.co)
+        if hit[0] is not None and hit[2] < eps: tmap[v] = b_b[hit[1]]
+    n1 = split_onto(bedges(False), [v for v in g_b if v not in tmap], eps, tmap, key_new=False)
+    n2 = split_onto(bedges(True), [v for v in b_b if v not in tmap.values()], tol, tmap, key_new=True)
+    bmesh.ops.weld_verts(bm, targetmap=tmap)
+    bm_write(bm, ob)
+    print("SEAM weld: coincident", len(tmap) - n1 - n2, "body splits", n1, "canopy splits", n2, "welded", len(tmap))
+
+
+weld_seam(body)
+
+
+def relax_junction(ob):
+    """local Laplacian relax where fender top, cowl strip and A-pillar foot meet (both sides, smooth falloff);
+    open borders and sharp shut-line walls stay pinned"""
+    JR = GH["cowl"]["junction_relax"]
+    bm = bm_of(ob)
+    cos_lim = math.cos(math.radians(JR["pin_angle_deg"]))
+    pinned = set()
+    for e in bm.edges:
+        if e.is_boundary or len(e.link_faces) != 2 or e.link_faces[0].normal.dot(e.link_faces[1].normal) < cos_lim:
+            pinned.update(e.verts)
+    W_ = {}
+    for v in bm.verts:
+        if v in pinned: continue
+        x, d, z = -v.co.x, v.co.y + 2.0, v.co.z
+        r = math.sqrt(((abs(x) - JR["centre"][0]) / JR["radius"][0]) ** 2 + ((d - JR["centre"][1]) / JR["radius"][1]) ** 2 +
+                      ((z - JR["centre"][2]) / JR["radius"][2]) ** 2)
+        if r < 1.0:
+            W_[v] = 1.0 - smoothstep((r - 0.5) / 0.5)
+    for _ in range(JR["iterations"]):
+        new = {}
+        for v, w in W_.items():
+            nb = [e.other_vert(v).co for e in v.link_edges]
+            avg = sum(nb, Vector()) / len(nb)
+            new[v] = v.co + (avg - v.co) * (JR["factor"] * w)
+        for v, c in new.items():
+            v.co = c
+    bm_write(bm, ob)
+    print("JUNCTION relax verts", len(W_))
+
+
+relax_junction(body)
+body.data.attributes.remove(body.data.attributes["gh"])
+join(body, [pillar_ob, groove] + well_parts)
 shade_smooth(body, BS["sharp_angle_deg"])
 if BS.get("weighted_normals"):
     wn = body.modifiers.new("wn", "WEIGHTED_NORMAL"); wn.keep_sharp = True

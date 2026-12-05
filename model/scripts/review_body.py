@@ -1,7 +1,7 @@
 """Stage review: validate model/build/ev_body.blend against spec/reference.json and render.
 
 Run: blender.exe -b --factory-startup --python model/scripts/review_body.py
-Outputs: model/review/<REVIEW_STAGE, default 2.1d>/report.md + PNG renders (review/ is git-ignored).
+Outputs: model/review/<REVIEW_STAGE, default 2.1e>/report.md + PNG renders (review/ is git-ignored).
 """
 import bpy, bmesh, json, math, os
 import numpy as np
@@ -14,8 +14,8 @@ MODEL = os.path.dirname(HERE)
 REF = json.load(open(os.path.join(MODEL, "spec", "reference.json"), encoding="utf-8"))
 ST = json.load(open(os.path.join(MODEL, "spec", "style.json"), encoding="utf-8"))
 INFO = json.load(open(os.path.join(MODEL, "build", "build_info.json"), encoding="utf-8"))
-STAGE = os.environ.get("REVIEW_STAGE", "2.1d")
-PREV = os.environ.get("REVIEW_PREV", "2.1c")
+STAGE = os.environ.get("REVIEW_STAGE", "2.1e")
+PREV = os.environ.get("REVIEW_PREV", "2.1d")
 OUT = os.path.join(MODEL, "review", STAGE)
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=os.path.join(MODEL, "build", "ev_body.blend"))
@@ -494,6 +494,7 @@ REP += [
     f"- shoulder feature line {SLx['z_below_belt']} below the {ST['greenhouse']['beltline_z']} beltline: the section above it is inset by {SLx['inset']} (soft step over {SLx['blend']}); the glass base follows it, so the shoulder at the beltline is ~{SLx['inset']} narrower than the pure superellipse.",
     f"- canopy shape uses extra style parameters not in the spec: canopy exponent {ST['greenhouse']['canopy_exponent']}, tumblehome {ST['greenhouse']['tumblehome']}; roof rails at {int(ST['greenhouse']['rail_height_fraction'] * 100)}% canopy height; pillar band = one eased A-pillar -> roof-rail curve per side sampled on the glass, running on along the rail to the rear-glass base (+ B-pillar band).",
     f"- saloon greenhouse: the canopy is resampled per row into lower paint | side window | upper paint | roof glass segments on one surface, so glass and body-colour parts share exact borders (no overlay, no z-fighting). Side window ends at d {ST['greenhouse']['sail']['window_end_d']} (rounded rear corners: upper r {ST['greenhouse']['sail']['upper_corner_radius']}, lower r {ST['greenhouse']['sail']['lower_corner_radius']}); behind it the side of the canopy is a body-colour sail / C-pillar down to the rear deck. Ahead of the A-pillar foot the canopy below the beltline (cowl wedge) is body colour on the same surface. The rear window = canopy between the rails, unchanged; silhouette unchanged (same surface).",
+    f"- cowl / A-pillar junction (2.1e): the windscreen lower edge is one smooth symmetric curve (arch {ST['greenhouse']['cowl']['arch']}, soft radius into each A-pillar foot from {ST['greenhouse']['cowl']['corner_start']} of the half-width); glass and paint are split along exact edge loops on that curve (cowl rows bent to follow it), not along grid rows. The cowl strip is welded to the bonnet/fender edge (two-way seam weld, tolerance {ST['greenhouse']['cowl']['weld_tolerance']}) and relaxed locally at the A-pillar foot, so normals are continuous; the A-pillar foot row is an integer canopy row so the weld is exact. Pillar bands taper over {ST['greenhouse']['pillar_end_taper_rows']} rows at both ends. frunk_lid rear corners rounded r {ST['frunk']['rear_corner_radius']} (recess and hole share the corner centre, gap stays {ST['panels']['panel_gap']}).",
     f"- lower bands (trim_dark, part of body_shell): front intake z {ST['body']['lower_bands']['front']['z']} up to d {ST['body']['lower_bands']['front']['max_d']}; rear diffuser z {ST['body']['lower_bands']['rear']['z']} from d {ST['body']['lower_bands']['rear']['min_d']} (asked: ~0.17-0.25 — the tail underside rises to z 0.19-0.29 over its last 0.1, so the band sits on the lowest part of the rear face). Edges are exact plane cuts; band recessed {ST['body']['lower_bands']['inset']} with short dark walls.",
     "- mirrors are a separate object `mirrors` that does not cast shadows (cast_shadow false in style.json; custom prop on the object): the 2.1c 'crease' under the stalk was the mirror's own soft shadow on the door, not a normals problem.",
     f"- wheel-well liners only where the skin faces sideways (|n.x| >= {ST['arches'].get('well_min_side_normal')}), outer edge {ST['arches'].get('well_outer_inset')} inside the skin, so no liner edge pokes out at the lower front of the arches.",
