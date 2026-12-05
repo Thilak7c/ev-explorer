@@ -1,6 +1,5 @@
 {
  "meta": {
-  "source": "model/ref_private (private, unlicensed reference \u2014 never distributed; numbers only)",
   "importer": "bpy.ops.wm.fbx_import, defaults (Blender 5.3.0)",
   "scale_factor": 0.7606819091354906,
   "original_length": 5.258439765638663,
@@ -41,7 +40,7 @@
  },
  "wheels": {
   "FL": {
-   "source_mesh": "wheels",
+   "source_mesh": "wheels_front_ref",
    "centre": [
     -0.7073,
     0.6709,
@@ -54,7 +53,7 @@
    "rim_radius": 0.2219215484288884,
    "disc_radius": 0.15676673910550837,
    "caliper_box": {
-    "source_mesh": "hub_lf",
+    "source_mesh": "hub_front_left",
     "min": [
      -0.7776,
      0.7303,
@@ -69,7 +68,7 @@
    "arch_top_z_above_tyre": 0.5863
   },
   "FR": {
-   "source_mesh": "wheels",
+   "source_mesh": "wheels_front_ref",
    "centre": [
     0.7069,
     0.6709,
@@ -82,7 +81,7 @@
    "rim_radius": 0.22192158175502166,
    "disc_radius": 0.15676674287805462,
    "caliper_box": {
-    "source_mesh": "hub_rf",
+    "source_mesh": "hub_front_right",
     "min": [
      0.6857,
      0.7306,
@@ -97,7 +96,7 @@
    "arch_top_z_above_tyre": 0.5863
   },
   "RL": {
-   "source_mesh": "wheels.001",
+   "source_mesh": "wheels_rear_ref",
    "centre": [
     -0.7074,
     3.1081,
@@ -110,7 +109,7 @@
    "rim_radius": 0.22593193862250358,
    "disc_radius": 0.15959970326623257,
    "caliper_box": {
-    "source_mesh": "hub_lb",
+    "source_mesh": "hub_rear_left",
     "min": [
      -0.7459,
      3.2068,
@@ -125,7 +124,7 @@
    "arch_top_z_above_tyre": 0.5865
   },
   "RR": {
-   "source_mesh": "wheels.001",
+   "source_mesh": "wheels_rear_ref",
    "centre": [
     0.707,
     3.1081,
@@ -138,7 +137,7 @@
    "rim_radius": 0.22593197255086608,
    "disc_radius": 0.15959970710695398,
    "caliper_box": {
-    "source_mesh": "hub_rb",
+    "source_mesh": "hub_rear_right",
     "min": [
      0.6212,
      3.2068,
@@ -165,19 +164,19 @@
  },
  "ground_clearance": {
   "value": 0.11832466896791993,
-  "lowest_object": "black.004",
+  "lowest_object": "underbody_trim_ref",
   "next_lowest": [
    [
     0.1183,
-    "body"
+    "body_shell_ref"
    ],
    [
     0.1979,
-    "bodysills"
+    "sills_ref"
    ],
    [
     0.2008,
-    "door_lf"
+    "door_front_left"
    ]
   ],
   "suspension_lowest_between_axles": 0.17305977382441068,
@@ -229,7 +228,7 @@
   },
   "beltline": {
    "FL": {
-    "source_mesh": "door_lf",
+    "source_mesh": "door_front_left",
     "z": 0.7306069584763825,
     "d_range": [
      1.1572,
@@ -238,7 +237,7 @@
     "top_z": 1.1190585877292178
    },
    "RL": {
-    "source_mesh": "door_lr",
+    "source_mesh": "door_rear_left",
     "z": 0.789222191343443,
     "d_range": [
      2.2049,
@@ -247,7 +246,7 @@
     "top_z": 1.1227999291361865
    },
    "FR": {
-    "source_mesh": "door_rf",
+    "source_mesh": "door_front_right",
     "z": 0.7306069584763977,
     "d_range": [
      1.1573,
@@ -256,7 +255,7 @@
     "top_z": 1.1190585877292474
    },
    "RR": {
-    "source_mesh": "door_rr",
+    "source_mesh": "door_rear_right",
     "z": 0.7892221913434578,
     "d_range": [
      2.2049,
@@ -1534,7 +1533,7 @@
  "lids": {
   "frunk_lid": {
    "meshes": [
-    "bonnet_ok"
+    "frunk_lid_ref"
    ],
    "visible_on_top_centreline_d": [
     0.0691,
@@ -1641,19 +1640,19 @@
      0.9927
     ]
    ],
-   "note": "hinge axis runs along x through the original rig's pivot empty"
+   "note": "hinge axis runs along x through the reference hinge pivot"
   },
   "boot_lid": {
    "meshes": [
-    "black_boot",
-    "boot",
-    "chrome_light",
-    "light_turn_lr_boot",
-    "light_turn_rr_boot",
-    "lightrevese_boot",
-    "rear_lightsl",
-    "rear_lightsr",
-    "tembus_boot_ok"
+    "trunk_lid_trim_ref",
+    "trunk_lid_ref",
+    "tail_light_trim_ref",
+    "trunk_turn_light_left_ref",
+    "trunk_turn_light_right_ref",
+    "trunk_reverse_light_ref",
+    "tail_light_left_ref",
+    "tail_light_right_ref",
+    "trunk_light_lens_ref"
    ],
    "visible_on_top_centreline_d": [
     3.6937,
@@ -1760,7 +1759,7 @@
      3.8576
     ]
    ],
-   "note": "hinge axis runs along x through the original rig's pivot empty"
+   "note": "hinge axis runs along x through the reference hinge pivot"
   }
  },
  "internal_space": {
@@ -2074,22 +2073,22 @@
    "beltline_z": 0.7599,
    "doors": {
     "front_left": {
-     "source_mesh": "door_lf",
+     "source_mesh": "door_front_left",
      "d_front_edge": 1.1284,
      "d_rear_edge": 2.1186
     },
     "rear_left": {
-     "source_mesh": "door_lr",
+     "source_mesh": "door_rear_left",
      "d_front_edge": 2.1051,
      "d_rear_edge": 3.0487
     },
     "front_right": {
-     "source_mesh": "door_rf",
+     "source_mesh": "door_front_right",
      "d_front_edge": 1.1284,
      "d_rear_edge": 2.1186
     },
     "rear_right": {
-     "source_mesh": "door_rr",
+     "source_mesh": "door_rear_right",
      "d_front_edge": 2.1051,
      "d_rear_edge": 3.0487
     }
@@ -2108,7 +2107,7 @@
    -0.3107
   ],
   "side": "left (x negative)",
-  "why": "Car-frame left = driver side: the steering wheel sits at x<0 (LHD), and the reference car's rig names wheel_lf/door_lf on that side. The port sits in the rear-left tail-light area on the side face.",
+  "why": "Car-frame left = driver side: the steering wheel sits at x<0 (LHD), and the reference's front-left wheel and door sit on that side. The port sits in the rear-left tail-light area on the side face.",
   "method": "mean (d,z) of the outboard 6 cm of the left tail-light meshes, projected onto the body side by a ray from x=-3",
   "tail_light_outboard_d_range": [
    3.4888,
@@ -2119,7 +2118,7 @@
   "Rear-glass angle: the glass roof and rear window are one continuous curved mesh; angle is a line fit over the rear 60% between roof peak and glass base (local slope varies 0-18 deg). Medium confidence.",
   "Cross-sections at the axles: below the arch top the side rays enter the wheel arch (wheels excluded), so the half-width there is the arch-lip/liner, not a solid body side.",
   "H-points are rough: junction of cushion and backrest from a top-down ray profile at the driver's x, H-point = junction + (0.08 forward, 0.08 up). Low confidence.",
-  "Boot lid: the rig's pivot (boot_dummy) sits under the rear glass, ahead of where the lid becomes visible; the lid mesh has a hidden flange under the glass. Opening around that pivot would swing through the glass \u2014 for our build put the trunk hinge at the lid's visible front edge / rear-glass base.",
+  "Boot lid: the hinge pivot (trunk_hinge_ref) sits under the rear glass, ahead of where the lid becomes visible; the lid mesh has a hidden flange under the glass. Opening around that pivot would swing through the glass \u2014 for our build put the trunk hinge at the lid's visible front edge / rear-glass base.",
   "Free-space boxes are measured against the OUTER SHELL + floor pan only (the reference's blackout shell, suspension, lamp housings and frunk cowl are game-asset filler and ignored); the boot box also respects the rear seat back and parcel shelf.",
   "Free-space boxes have NO clearance margin; tyre-inner-face x limits ignore steering lock/suspension travel.",
   "Charge port point is an approximation of the tail-light side face, not a modelled port (the reference has none)."

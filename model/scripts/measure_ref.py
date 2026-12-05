@@ -54,7 +54,6 @@ CV = {o.name: car(o) for o in meshes}
 allc = np.vstack(list(CV.values()))
 report = {
     "meta": {
-        "source": "model/ref_private (private, unlicensed reference — never distributed; numbers only)",
         "importer": "bpy.ops.wm.fbx_import, defaults (Blender %s)" % bpy.app.version_string,
         "scale_factor": S, "original_length": L0,
         "original_offset_removed": [cx, cy, z0],
@@ -502,6 +501,48 @@ notes.append("Charge port point is an approximation of the tail-light side face,
 report["confidence_notes"] = notes
 
 # ------------------------------------------------------------------ outputs: json
+# ---- neutral part names only in the written spec (no original part / rig names, no source path)
+NEUTRAL = {
+    "body": "body_shell_ref", "bodysills": "sills_ref", "black.004": "underbody_trim_ref",
+    "bonnet_ok": "frunk_lid_ref", "bonnet_dummy": "frunk_hinge_ref",
+    "boot": "trunk_lid_ref", "boot_dummy": "trunk_hinge_ref", "black_boot": "trunk_lid_trim_ref",
+    "chrome_light": "tail_light_trim_ref", "light_turn_lr_boot": "trunk_turn_light_left_ref",
+    "light_turn_rr_boot": "trunk_turn_light_right_ref", "lightrevese_boot": "trunk_reverse_light_ref",
+    "rear_lightsl": "tail_light_left_ref", "rear_lightsr": "tail_light_right_ref",
+    "tembus_boot_ok": "trunk_light_lens_ref",
+    "door_lf": "door_front_left", "door_rf": "door_front_right", "door_lr": "door_rear_left", "door_rr": "door_rear_right",
+    "hub_lf": "hub_front_left", "hub_rf": "hub_front_right", "hub_lb": "hub_rear_left", "hub_rb": "hub_rear_right",
+    "wheels": "wheels_front_ref", "wheels.001": "wheels_rear_ref",
+}
+TEXT = {   # whole-phrase rewrites inside notes
+    "the rig's pivot (boot_dummy)": "the hinge pivot (trunk_hinge_ref)",
+    "the original rig's pivot empty": "the reference hinge pivot",
+    "the reference car's rig names wheel_lf/door_lf on that side": "the reference's front-left wheel and door sit on that side",
+}
+DROP_META = ("source",)
+
+
+def neutralise(o):
+    if isinstance(o, dict):
+        return {k: neutralise(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [neutralise(v) for v in o]
+    if isinstance(o, str):
+        if o in NEUTRAL:
+            return NEUTRAL[o]
+        for a, b in TEXT.items():
+            o = o.replace(a, b)
+        return o
+    return o
+
+
+def clean_report(report):
+    report = neutralise(report)
+    for k in DROP_META:
+        report.get("meta", {}).pop(k, None)
+    return report
+
+report = clean_report(report)
 json.dump(report, open(os.path.join(OUT, "reference.json"), "w", encoding="utf-8"), indent=1)
 
 # ------------------------------------------------------------------ SVGs (1 unit = 200 px)
