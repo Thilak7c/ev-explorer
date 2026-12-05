@@ -1,7 +1,7 @@
 """Stage review: validate model/build/ev_body.blend against spec/reference.json and render.
 
 Run: blender.exe -b --factory-startup --python model/scripts/review_body.py
-Outputs: model/review/<REVIEW_STAGE, default 2.1c>/report.md + PNG renders (review/ is git-ignored).
+Outputs: model/review/<REVIEW_STAGE, default 2.1d>/report.md + PNG renders (review/ is git-ignored).
 """
 import bpy, bmesh, json, math, os
 import numpy as np
@@ -14,8 +14,8 @@ MODEL = os.path.dirname(HERE)
 REF = json.load(open(os.path.join(MODEL, "spec", "reference.json"), encoding="utf-8"))
 ST = json.load(open(os.path.join(MODEL, "spec", "style.json"), encoding="utf-8"))
 INFO = json.load(open(os.path.join(MODEL, "build", "build_info.json"), encoding="utf-8"))
-STAGE = os.environ.get("REVIEW_STAGE", "2.1c")
-PREV = os.environ.get("REVIEW_PREV", "2.1b")
+STAGE = os.environ.get("REVIEW_STAGE", "2.1d")
+PREV = os.environ.get("REVIEW_PREV", "2.1c")
 OUT = os.path.join(MODEL, "review", STAGE)
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=os.path.join(MODEL, "build", "ev_body.blend"))
@@ -307,6 +307,11 @@ frame(deg_dir(55, 38), 50); render("05_lids_open")
 frunk.rotation_euler.x = 0; trunk.rotation_euler.x = 0; bpy.context.view_layer.update()
 fl = OBJ["wheel_FL"].matrix_world.translation
 frame(deg_dir(80, 6), 50, target=fl, objs=[OBJ["tyre_FL"]], margin=1.6); render("06_wheel_closeup")
+# 3/4 front-high close-up of the car-left A-pillar foot: windscreen base, bonnet rear edge, cowl, mirror
+cam_data.type = "PERSP"; cam_data.lens = 50
+_tg = Vector((0.70, 0.88 - 2.0, 0.74)); _dv = Vector((1, -1, 0.9)).normalized()
+cam.location = _tg + _dv * 1.3; cam.rotation_euler = (-_dv).to_track_quat("-Z", "Y").to_euler()
+bpy.context.view_layer.update(); render("11_cowl_closeup")
 
 # ---------------- charge-port side check: camera directly behind the car
 mk = OBJ["charge_port"]
@@ -397,7 +402,7 @@ def load_px(path):
     return a
 
 
-CMP = [n for n in ("01_front34", "03_rear34", "09_rear_port_check")]
+CMP = [n for n in ("01_front34", "02_side", "03_rear34", "09_rear_port_check")]
 prev_dir = os.path.join(MODEL, "review", PREV)
 if all(os.path.exists(os.path.join(prev_dir, n + ".png")) and os.path.exists(os.path.join(OUT, n + ".png")) for n in CMP):
     tiles = [[load_px(os.path.join(d_, n + ".png"))[::2, ::2] for d_ in (prev_dir, OUT)] for n in CMP]
@@ -409,7 +414,7 @@ if all(os.path.exists(os.path.join(prev_dir, n + ".png")) and os.path.exists(os.
         canvas[y0:y0 + th, :tw] = a_; canvas[y0:y0 + th, tw + 8:] = b_
     cim = bpy.data.images.new("_cmp", tw * 2 + 8, th * len(CMP), alpha=True)
     cim.pixels.foreach_set(canvas.ravel()); cim.filepath_raw = os.path.join(OUT, "10_compare.png"); cim.file_format = "PNG"; cim.save()
-    REP_CMP = f"10_compare: left = {PREV}, right = {STAGE}; rows = front34, rear34, straight rear"
+    REP_CMP = f"10_compare: left = {PREV}, right = {STAGE}; rows = front34, side, rear34, straight rear"
 else:
     REP_CMP = "10_compare: skipped (previous renders missing)"
 
@@ -487,7 +492,11 @@ REP += [
     f"- subdivision: 0 levels; the loft is generated directly at final density ({INFO['stations']} stations x {INFO['ring_vertices']} ring verts) so the cabin opening and glass base stay vertex-exact.",
     f"- section shape (style choice, not in the spec): superellipse upper {SSx['upper']} / lower {SSx['lower']} (flatter, more vertical sides), nose lower {SSx['nose_lower']}, tail upper {SSx['tail_upper']} / lower {SSx['tail_lower']}; lower-half tuck nose {SSx['lower_tuck']['nose']} / tail {SSx['lower_tuck']['tail']} (zero at the widest point, so plan half-widths are unchanged).",
     f"- shoulder feature line {SLx['z_below_belt']} below the {ST['greenhouse']['beltline_z']} beltline: the section above it is inset by {SLx['inset']} (soft step over {SLx['blend']}); the glass base follows it, so the shoulder at the beltline is ~{SLx['inset']} narrower than the pure superellipse.",
-    f"- canopy shape uses extra style parameters not in the spec: canopy exponent {ST['greenhouse']['canopy_exponent']}, tumblehome {ST['greenhouse']['tumblehome']}; roof rails at {int(ST['greenhouse']['rail_height_fraction'] * 100)}% canopy height; pillar bands are a single eased A-rail-C curve per side sampled on the glass surface, landing where the shoulder reaches the beltline; ahead of the A-pillar foot the windscreen's lower corners (below the beltline) are covered by a body-colour cowl fill lying on the glass (2.5-6 mm proud).",
+    f"- canopy shape uses extra style parameters not in the spec: canopy exponent {ST['greenhouse']['canopy_exponent']}, tumblehome {ST['greenhouse']['tumblehome']}; roof rails at {int(ST['greenhouse']['rail_height_fraction'] * 100)}% canopy height; pillar band = one eased A-pillar -> roof-rail curve per side sampled on the glass, running on along the rail to the rear-glass base (+ B-pillar band).",
+    f"- saloon greenhouse: the canopy is resampled per row into lower paint | side window | upper paint | roof glass segments on one surface, so glass and body-colour parts share exact borders (no overlay, no z-fighting). Side window ends at d {ST['greenhouse']['sail']['window_end_d']} (rounded rear corners: upper r {ST['greenhouse']['sail']['upper_corner_radius']}, lower r {ST['greenhouse']['sail']['lower_corner_radius']}); behind it the side of the canopy is a body-colour sail / C-pillar down to the rear deck. Ahead of the A-pillar foot the canopy below the beltline (cowl wedge) is body colour on the same surface. The rear window = canopy between the rails, unchanged; silhouette unchanged (same surface).",
+    f"- lower bands (trim_dark, part of body_shell): front intake z {ST['body']['lower_bands']['front']['z']} up to d {ST['body']['lower_bands']['front']['max_d']}; rear diffuser z {ST['body']['lower_bands']['rear']['z']} from d {ST['body']['lower_bands']['rear']['min_d']} (asked: ~0.17-0.25 — the tail underside rises to z 0.19-0.29 over its last 0.1, so the band sits on the lowest part of the rear face). Edges are exact plane cuts; band recessed {ST['body']['lower_bands']['inset']} with short dark walls.",
+    "- mirrors are a separate object `mirrors` that does not cast shadows (cast_shadow false in style.json; custom prop on the object): the 2.1c 'crease' under the stalk was the mirror's own soft shadow on the door, not a normals problem.",
+    f"- wheel-well liners only where the skin faces sideways (|n.x| >= {ST['arches'].get('well_min_side_normal')}), outer edge {ST['arches'].get('well_outer_inset')} inside the skin, so no liner edge pokes out at the lower front of the arches.",
     "- front tyre radius 0.289 instead of 0.284 (+1.75%) so the tyre touches Z=0 at the spec axle height 0.289; rims include a 0.004 lip (+1.8%).",
     "- width excl. mirrors vs the 1.699 reference: the body follows the 80-station plan half-widths (max 0.829 -> 1.659); the larger overall reference figure comes from parts between/outside the stations, so it was not chased.",
     "- ground clearance vs 0.118: the body underside follows the measured centreline bottom profile; the 0.118 reference value is the lowest separate underbody part, not modelled.",
@@ -499,7 +508,7 @@ REP += [
     "- trunk/frunk recess depth 0.020 (style), lid underside clearance 0.008; lid shading keeps edges sharp only above 65 deg.",
     f"- glass at rest: #15171B, alpha {ST['materials']['glass']['alpha']} (dark, ~85% opaque); X-ray value {ST['materials']['glass'].get('xray_alpha')} kept in style.json (used for 08).",
     "- cabin_backdrop: temporary dark tub (interior_dark) inside the cabin, narrowed to clear the tyres at the arches; replaced by the real cabin in Stage 2.2. Wheel wells: dark arch band + inner wall (only behind / above the tyre).",
-    f"- review lighting: area lights get an explicit {ST.get('review', {}).get('light_cutoff_distance')} m reach (the 2.1b stair-step patches were EEVEE per-tile light culling at the threshold radius, not geometry); energies lowered accordingly; shadow rays {ST.get('review', {}).get('shadow_rays')}.",
+    f"- review lighting: area lights get an explicit {ST.get('review', {}).get('light_cutoff_distance')} m reach (the 2.1b stair-step patches were EEVEE per-tile light culling at the threshold radius, not geometry); energies lowered accordingly.",
     "- contact shadow = ground plane emitting exactly the background colour, darkened by an Ambient Occlusion node (EEVEE), not a real shadow catcher.",
 ]
 REP.append("\n" + REP_CMP)
@@ -508,7 +517,7 @@ hdr = [f"# Stage {STAGE} review — original stylised EV body", "",
        "Built only from `model/spec/reference.json` + `model/spec/style.json`; nothing from `ref_private/` was read.", "",
        "Renders: 01_front34, 02_side, 03_rear34 (car-left / charge-port side), 04_top, 05_lids_open, 06_wheel_closeup, "
        "07_overlay_side (grey = built silhouette, red = reference top/bottom centreline, blue = reference tyres, orange = profile points), "
-       "08_xray_test, 09_rear_port_check, 10_compare.", ""]
+       "08_xray_test, 09_rear_port_check, 10_compare (left = previous stage), 11_cowl_closeup.", ""]
 open(os.path.join(OUT, "report.md"), "w", encoding="utf-8").write("\n".join(hdr + REP) + "\n")
 json.dump(dict(dims=[(n, float(a), float(b), float(p), f) for n, a, b, p, f in DIM_ROWS],
                profile={k: [float(v[0]), float(v[1])] for k, v in PROF.items()},

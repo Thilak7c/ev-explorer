@@ -119,6 +119,25 @@
       "z_below_belt": 0.075,
       "inset": 0.022,
       "blend": 0.03
+    },
+    "lower_bands": {
+      "_note": "dark recessed bands (trim_dark) on the lower bumpers: front intake, rear diffuser",
+      "inset": 0.004,
+      "front": {
+        "z": [
+          0.18,
+          0.26
+        ],
+        "max_d": 0.3
+      },
+      "rear": {
+        "z": [
+          0.205,
+          0.275
+        ],
+        "min_d": 3.52,
+        "z_note": "0.17-0.25 requested; the tail underside rises to z 0.19-0.29 over its last 0.1, so the band sits on the lowest part of the rear face"
+      }
     }
   },
   "greenhouse": {
@@ -137,7 +156,22 @@
     "b_pillar_d": 2.112,
     "a_pillar_top_d": 1.7,
     "c_pillar_top_d": 3.02,
-    "pillar_path_samples": 120
+    "pillar_path_samples": 120,
+    "sail": {
+      "_note": "saloon DLO: side window ends at window_end_d; behind it the greenhouse side is a body-colour sail / C-pillar down to the rear deck",
+      "window_end_d": 3.25,
+      "upper_corner_radius": 0.11,
+      "upper_corner_frac": 0.45,
+      "lower_corner_radius": 0.025,
+      "lower_corner_frac": 0.12,
+      "rail_end_rows": 0.3
+    },
+    "grid": {
+      "_note": "resampled greenhouse grid: columns per segment (cowl fill / side / roof) so region borders are exact grid lines",
+      "fill_cols": 6,
+      "side_cols": 12,
+      "roof_cols": 20
+    }
   },
   "mirrors": {
     "_note": "compact wing housing on a short stalk; housing tip at the reference mirror width, centred in the reference mirror box (d, z)",
@@ -154,7 +188,8 @@
     "stalk_section": [
       0.026,
       0.011
-    ]
+    ],
+    "cast_shadow": false
   },
   "panels": {
     "panel_gap": 0.006,
@@ -187,7 +222,9 @@
     "liner_inset_from_tyre": 0.03,
     "flare_start_pad": 0.02,
     "flare_falloff": 0.17,
-    "well_liner": true
+    "well_liner": true,
+    "well_min_side_normal": 0.6,
+    "well_outer_inset": 0.006
   },
   "wheels": {
     "segments": 72,

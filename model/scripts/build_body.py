@@ -374,6 +374,49 @@ body = new_object("body_shell", [cb(v) for v in VC], faces, [MAT["paint"], MAT["
 recalc_outward(body)
 print("LOFT tris", tri_count(body), "stations", len(STN), "ring", KR)
 
+# ---------------- dark lower bands (front intake / rear diffuser): cut exactly along z / d planes so the
+# edges are clean lines (no mesh staircase), then recessed by `inset` with short dark walls
+LB = BS["lower_bands"]
+
+
+def lower_band(spec, front):
+    z0, z1 = spec["z"]
+    lim = spec["max_d"] if front else spec["min_d"]
+    inside = (lambda d: d < lim) if front else (lambda d: d > lim)
+    near = (lambda d: d < lim + 0.06) if front else (lambda d: d > lim - 0.06)
+    bm = bm_of(body)
+    for co, no in (((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1)), ((0, lim - 2.0, 0), (0, 1, 0))):
+        fs = [f for f in bm.faces if all(near(v.co.y + 2.0) for v in f.verts) and f.material_index != 2]
+        es = list({e for f in fs for e in f.edges}); vs = list({v for f in fs for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=fs + es + vs, dist=1e-6, plane_co=co, plane_no=no)
+    sel = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        if z0 < c.z < z1 and inside(c.y + 2.0) and f.material_index != 2:
+            sel.append(f)
+    bm.normal_update()
+    nrm = {v: v.normal.copy() for f in sel for v in f.verts}
+    ret = bmesh.ops.extrude_face_region(bm, geom=sel)
+    nv = [g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bm.normal_update()
+    for v in nv:
+        v.co -= v.normal * LB["inset"]
+    for g in ret["geom"]:
+        if isinstance(g, bmesh.types.BMFace):
+            g.material_index = 1
+    bmesh.ops.delete(bm, geom=sel, context="FACES_ONLY")       # originals stay behind on the skin: drop them
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    nvs = set(nv)
+    for f in bm.faces:                                          # walls too
+        if all(v in nvs or v in nrm for v in f.verts) and any(v in nvs for v in f.verts):
+            f.material_index = 1
+    bm_write(bm, body)
+    return len(sel)
+
+
+print("LOWER BANDS", lower_band(LB["front"], True), lower_band(LB["rear"], False))
+
 # projection BVH in car frame (closed, pre-cut body surface)
 B0 = BVHTree.FromPolygons([tuple(v) for v in VC], faces)
 
@@ -685,21 +728,7 @@ for r, k in enumerate(ROWS):
         G[r, i] = A + wgt * (bpt - A)
     G[r, 0] = ring[0]; G[r, NT] = ring[NT]                    # shoulders exactly on the body edge
 G[0, :] = RINGS[K_WS][:NT + 1]; G[-1, :] = RINGS[K_RG][:NT + 1]   # glass base = body opening, vertex-exact
-gv, gf = [], []
-for r in range(len(ROWS)):
-    for i in range(NT + 1):
-        gv.append(cb(G[r, i]))
-for r in range(len(ROWS) - 1):
-    for i in range(NT):
-        a = r * (NT + 1) + i
-        gf.append((a, a + 1, a + NT + 2, a + NT + 1))
-glass = new_object("glass", gv, gf, [MAT["glass"]], None, C_EXT)
-MAT["glass"].use_backface_culling = True                 # blended glass: no back/front sorting artefacts
-try: MAT["glass"].use_transparency_overlap = False
-except Exception: pass
 INTERIOR = cb((0, 2.1, 0.55))
-orient_from_point(glass, INTERIOR)
-shade_smooth(glass)
 
 
 def canopy_eval(rf, cf):
@@ -782,56 +811,105 @@ for side_c in (C_RAIL, NT - C_RAIL):
     # the pillars land where the shoulder has reached the beltline (end of the cabin crown ramps); ahead of /
     # behind that the glass base still dips into the cowl / rear deck and a band there would cut the body
     r0 = row_of_d(D_WS + BS["cabin_crown_ramp_front"])
-    r1 = row_of_d(D_RG - BS["cabin_crown_ramp_rear"])
+    r1 = RLAST - GH["sail"]["rail_end_rows"]
+    rWE = row_of_d(GH["sail"]["window_end_d"])
     rows_ = np.linspace(r0, r1, NPS * 2)
     cols_, wd_ = [], []
     for rf in rows_:
         wa = 1 - smoothstep((rf - rA * 0.7) / (rA * 0.5))                 # A -> rail -> C width blend
-        wc = smoothstep((rf - rC) / ((r1 - rC) * 0.6))
+        wc = smoothstep((rf - rWE) / ((r1 - rWE) * 0.8))
         wd_.append(PW["roof_rail"] + (PW["A"] - PW["roof_rail"]) * wa + (PW["C"] - PW["roof_rail"]) * wc)
-        if rf < rA:
-            e = math.sin(0.5 * math.pi * (rf - r0) / (rA - r0))
-        elif rf > rC:
-            e = math.sin(0.5 * math.pi * (r1 - rf) / (r1 - rC))
-        else:
-            e = 1.0
+        e = math.sin(0.5 * math.pi * (rf - r0) / (rA - r0)) if rf < rA else 1.0
         cols_.append(base_c + (side_c - base_c) * e)
     pillars.append(pillar_band(list(zip(rows_, cols_)), np.array(wd_)))
     pillars.append(pillar_band([(rB, base_c + t * (side_c - base_c)) for t in np.linspace(0, 1, 40)], PW["B"]))
-# cowl fill: ahead of the A-pillar foot the windscreen's lower corners dip below the beltline into the cowl /
-# fender; cover them with a body-colour skin lying ON the glass, from the glass edge up to z = beltline
-def cowl_fill(base_c):
-    r0_ = row_of_d(D_WS + BS["cabin_crown_ramp_front"])
-    V, F = [], []
-    nr, nc = 48, 10
-    rows_f = np.linspace(0.0, r0_, nr)
-    sgn_c = 1.0 if base_c == 0.0 else -1.0
-    for rf in rows_f:
-        lo, hi = 0.0, NT / 2.0                                     # bisect the column where the glass reaches the beltline
-        if canopy_eval(rf, base_c + sgn_c * hi)[0][2] < BELT:
-            cb_ = hi
-        else:
-            for _ in range(30):
-                mid = (lo + hi) / 2
-                if canopy_eval(rf, base_c + sgn_c * mid)[0][2] < BELT: lo = mid
-                else: hi = mid
-            cb_ = hi
-        for t in np.linspace(0, 1, nc):
-            p_, n_ = on_glass(rf, base_c + sgn_c * cb_ * t)
-            V.append(tuple(p_ + n_ * (0.006 - 0.0035 * t)))   # clear of the (non-planar) glass quads; most at the tight edge
-    for a in range(nr - 1):
-        for b in range(nc - 1):
-            F.append((a * nc + b, a * nc + b + 1, (a + 1) * nc + b + 1, (a + 1) * nc + b))
-    return V, F
-
-
 pillar_ob = strip_object("pillars", pillars, MAT["paint"])
-cowl_parts = []
-for bc_ in (0.0, float(NT)):
-    V_, F_ = cowl_fill(bc_)
-    ob = new_object("cowl_fill", [cb(v) for v in V_], F_, [MAT["paint"]])
+
+
+# ---------------- saloon greenhouse: the canopy is resampled per row into column segments
+#   [lower paint | side window | upper paint | roof glass | upper paint | side window | lower paint]
+# lower paint = cowl wedge where the glass dips below the beltline (ahead of the A-pillar foot);
+# behind window_end_d the side window turns into paint (sail / C-pillar) with rounded rear corners.
+# Every point is evaluated on the same canopy surface, so glass and paint share their borders exactly.
+SL = GH["sail"]; GGR = GH["grid"]
+D_WE = SL["window_end_d"]
+R_WE = row_of_d(D_WE)
+R_A0 = row_of_d(D_WS + BS["cabin_crown_ramp_front"])
+
+
+def c_belt(rf):
+    """columns (from the side edge) over which the glass lies below the beltline"""
+    if canopy_eval(rf, 0.0)[0][2] >= BELT - 1e-4:
+        return 0.0
+    lo, hi = 0.0, C_RAIL
+    if canopy_eval(rf, hi)[0][2] < BELT:
+        return hi
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if canopy_eval(rf, mid)[0][2] < BELT: lo = mid
+        else: hi = mid
+    return hi
+
+
+def quarter(d, radius, frac):
+    """rounded rear corner: 0 ahead of the corner, rising to frac at window_end_d (vertical tangent there)"""
+    t = min(max((d - (D_WE - radius)) / radius, 0.0), 1.0)
+    return frac * (1 - math.sqrt(max(0.0, 1 - t * t)))
+
+
+rf_set = set(np.round(np.arange(0, RLAST + 1e-9, 1.0), 6))
+rf_set |= set(np.round(np.arange(0, R_A0 + 1.0, 0.5), 6))                         # finer at the cowl wedge
+ra_ = row_of_d(D_WE - max(SL["upper_corner_radius"], SL["lower_corner_radius"]) - 0.02)
+rf_set |= set(np.round(np.arange(ra_, R_WE, 0.25), 6)) | {round(R_WE, 6)}            # finer round the corners
+RFS = sorted(v for v in rf_set if 0 <= v <= RLAST)
+NFc, NSc, NRc = GGR["fill_cols"], GGR["side_cols"], GGR["roof_cols"]
+gv = []
+for rf in RFS:
+    d = float(np.interp(rf, np.arange(len(ROWS)), STN[K_WS:K_RG + 1]))
+    hb = min(c_belt(rf) / C_RAIL, 0.85) if rf < R_A0 else 0.0
+    h_lo = max(hb, quarter(d, SL["lower_corner_radius"], SL["lower_corner_frac"]))
+    h_hi = 1.0 - quarter(d, SL["upper_corner_radius"], SL["upper_corner_frac"])
+    cs = list(np.linspace(0, h_lo, NFc + 1)) + list(np.linspace(h_lo, h_hi, NSc + 1)[1:]) + list(np.linspace(h_hi, 1, NFc + 1)[1:])
+    cs = [c * C_RAIL for c in cs]
+    cs = cs + list(np.linspace(C_RAIL, NT - C_RAIL, NRc + 1)[1:-1]) + [NT - c for c in reversed(cs)]
+    gv.append([canopy_eval(rf, c)[0] for c in cs])
+GV = np.array(gv); NC = GV.shape[1]
+SEGS = [("lo", NFc), ("win", NSc), ("hi", NFc), ("roof", NRc), ("hi", NFc), ("win", NSc), ("lo", NFc)]
+col_kind = [k for k, n in SEGS for _ in range(n)]
+glass_f, paint_f = [], []
+for r in range(len(RFS) - 1):
+    for i in range(NC - 1):
+        a = r * NC + i
+        f = (a, a + 1, a + NC + 1, a + NC)
+        k = col_kind[i]
+        if k == "roof" or (k == "win" and RFS[r] < R_WE - 1e-6):
+            glass_f.append(f)
+        else:
+            paint_f.append(f)
+GVb = [cb(p) for p in GV.reshape(-1, 3)]
+
+
+def sub_object(name, faces, mat, clean):
+    ob = new_object(name, GVb, faces, [mat], None, C_EXT)
+    bm = bm_of(ob)
+    if clean:                                                # zero-width segments collapse away
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+        bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm_write(bm, ob)
     orient_from_point(ob, INTERIOR)
-    cowl_parts.append(ob)
+    return ob
+
+
+glass = sub_object("glass", glass_f, MAT["glass"], False)
+MAT["glass"].use_backface_culling = True                 # blended glass: no back/front sorting artefacts
+try: MAT["glass"].use_transparency_overlap = False
+except Exception: pass
+shade_smooth(glass)
+gh_paint = sub_object("greenhouse_paint", paint_f, MAT["paint"], True)
+print("GREENHOUSE rows", len(RFS), "cols", NC, "glass faces", len(glass_f), "paint faces", len(gh_paint.data.polygons),
+      "c_belt(0)", round(c_belt(0.0), 3), "C_RAIL", round(C_RAIL, 3))
+
 
 # ---------------- mirrors (compact wing housings on short stalks, at the door top / A-pillar base)
 MR = ST["mirrors"]
@@ -903,6 +981,15 @@ for sgn in (1, -1):
             if p.normal.y > 0.8 and len(V_) > 500:             # Blender +Y = car rearward (housing only)
                 p.material_index = 1
         mirror_parts.append(ob)
+mirrors = mirror_parts[0]
+join(mirrors, mirror_parts[1:])
+mirrors.name = mirrors.data.name = "mirrors"
+for c in list(mirrors.users_collection):
+    c.objects.unlink(mirrors)
+C_EXT.objects.link(mirrors)
+shade_smooth(mirrors, BS["sharp_angle_deg"])
+mirrors.visible_shadow = ST["mirrors"].get("cast_shadow", True)   # its soft shadow read as a crease on the door
+mirrors["cast_shadow"] = bool(mirrors.visible_shadow)
 
 # ---------------- wheel-well liners: dark arch band + inner wall, only behind / above the tyre
 well_parts = []
@@ -914,7 +1001,8 @@ for key in ("FL", "FR", "RL", "RR"):
         if z_ < ip(BOT_S, min(max(d_, 0), 4)) + 0.01:
             arc.append(None); continue
         h = ray(B0, (side * 3.0, d_, z_), (-side, 0, 0))
-        arc.append((d_, z_, abs(h[0].x) - 0.003) if h is not None and abs(h[0].x) > a_["x_in"] + 0.01 else None)
+        ok = h is not None and abs(h[0].x) > a_["x_in"] + 0.01 and abs(h[1].x) >= AF["well_min_side_normal"]
+        arc.append((d_, z_, abs(h[0].x) - AF["well_outer_inset"]) if ok else None)
     # longest contiguous run (wrap-around) of valid samples = the arch over the tyre
     n_ = len(arc); best, cur = [], []
     for i in list(range(n_)) * 2:
@@ -1116,7 +1204,7 @@ marker["side"] = "car-left (x<0)"
 marker.hide_render = True                    # data marker only: never appears in renders
 
 # ============================================================== finish body_shell
-join(body, [pillar_ob, groove] + mirror_parts + well_parts + cowl_parts)
+join(body, [pillar_ob, groove, gh_paint] + well_parts)
 shade_smooth(body, BS["sharp_angle_deg"])
 if BS.get("weighted_normals"):
     wn = body.modifiers.new("wn", "WEIGHTED_NORMAL"); wn.keep_sharp = True
