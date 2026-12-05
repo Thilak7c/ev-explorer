@@ -1,0 +1,15 @@
+# Private / non-shippable reference material (unlicensed model, renders, reviews)
+model/ref_private/
+model/inspect/
+landing/ref/
+review/
+
+# Blender backups
+*.blend1
+
+# Tooling / secrets
+node_modules/
+.env*
+
+# local brand-name list for brand scans (kept out of the repo on purpose)
+.brandcheck

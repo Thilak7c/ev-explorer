@@ -1,0 +1,2127 @@
+{
+ "meta": {
+  "source": "model/ref_private (private, unlicensed reference \u2014 never distributed; numbers only)",
+  "importer": "bpy.ops.wm.fbx_import, defaults (Blender 5.3.0)",
+  "scale_factor": 0.7606819091354906,
+  "original_length": 5.258439765638663,
+  "original_offset_removed": [
+   0.00026101619005203247,
+   0.00957993798897494,
+   -0.7515860521503814
+  ],
+  "normalisation": "p_blender = S * RotZ(180deg) * (p_orig - offset): wheels on Z=0, length 4.0, front tip at Blender Y=-2.0",
+  "car_frame": "x = right(+)/left(-) from the driver's seat; d = distance back from front bumper tip (0..4); z = up from ground",
+  "to_blender": "bx = -x, by = d - 2.0, bz = z",
+  "to_threejs": "tx = -x, ty = z, tz = 2.0 - d  (front = +Z; car's right side is -X)",
+  "left_hand_drive_check": "steering wheel centre x = -0.357 -> left-hand drive"
+ },
+ "overall": {
+  "length": 4.000000076038555,
+  "d_range": [
+   0.0,
+   4.0
+  ],
+  "width_body_excl_mirrors": 1.6987264870489658,
+  "width_incl_mirrors": 1.8626553331375468,
+  "height": 1.2003891340290844,
+  "mirror_box": {
+   "x": [
+    -0.9313,
+    0.9313
+   ],
+   "d": [
+    1.3525,
+    1.4836
+   ],
+   "z": [
+    0.7486,
+    0.8616
+   ]
+  }
+ },
+ "wheels": {
+  "FL": {
+   "source_mesh": "wheels",
+   "centre": [
+    -0.7073,
+    0.6709,
+    0.289
+   ],
+   "tyre_radius": 0.28401895374031655,
+   "tyre_width": 0.2219860986530211,
+   "tyre_x_inner": 0.5963493141405545,
+   "tyre_x_outer": 0.8183354127935756,
+   "rim_radius": 0.2219215484288884,
+   "disc_radius": 0.15676673910550837,
+   "caliper_box": {
+    "source_mesh": "hub_lf",
+    "min": [
+     -0.7776,
+     0.7303,
+     0.1481
+    ],
+    "max": [
+     -0.6775,
+     0.8462,
+     0.4314
+    ]
+   },
+   "arch_top_z_above_tyre": 0.5863
+  },
+  "FR": {
+   "source_mesh": "wheels",
+   "centre": [
+    0.7069,
+    0.6709,
+    0.289
+   ],
+   "tyre_radius": 0.2840189537404552,
+   "tyre_width": 0.22198600230397858,
+   "tyre_x_inner": 0.5959527143135163,
+   "tyre_x_outer": 0.8179387166174948,
+   "rim_radius": 0.22192158175502166,
+   "disc_radius": 0.15676674287805462,
+   "caliper_box": {
+    "source_mesh": "hub_rf",
+    "min": [
+     0.6857,
+     0.7306,
+     0.1466
+    ],
+    "max": [
+     0.7861,
+     0.8462,
+     0.4299
+    ]
+   },
+   "arch_top_z_above_tyre": 0.5863
+  },
+  "RL": {
+   "source_mesh": "wheels.001",
+   "centre": [
+    -0.7074,
+    3.1081,
+    0.289
+   ],
+   "tyre_radius": 0.28915151898664265,
+   "tyre_width": 0.22599765534706928,
+   "tyre_x_inner": 0.5944074713884331,
+   "tyre_x_outer": 0.8204051267355024,
+   "rim_radius": 0.22593193862250358,
+   "disc_radius": 0.15959970326623257,
+   "caliper_box": {
+    "source_mesh": "hub_lb",
+    "min": [
+     -0.7459,
+     3.2068,
+     0.2221
+    ],
+    "max": [
+     -0.621,
+     3.2945,
+     0.354
+    ]
+   },
+   "arch_top_z_above_tyre": 0.5865
+  },
+  "RR": {
+   "source_mesh": "wheels.001",
+   "centre": [
+    0.707,
+    3.1081,
+    0.289
+   ],
+   "tyre_radius": 0.2891515189867835,
+   "tyre_width": 0.2259975572568862,
+   "tyre_x_inner": 0.5940100403176356,
+   "tyre_x_outer": 0.8200075975745218,
+   "rim_radius": 0.22593197255086608,
+   "disc_radius": 0.15959970710695398,
+   "caliper_box": {
+    "source_mesh": "hub_rb",
+    "min": [
+     0.6212,
+     3.2068,
+     0.2221
+    ],
+    "max": [
+     0.746,
+     3.2945,
+     0.354
+    ]
+   },
+   "arch_top_z_above_tyre": 0.5865
+  }
+ },
+ "chassis": {
+  "wheelbase": 2.4372,
+  "front_axle_d": 0.6709,
+  "rear_axle_d": 3.1081,
+  "front_track": 1.4142000000000001,
+  "rear_track": 1.4144,
+  "front_overhang": 0.6708999766277994,
+  "rear_overhang": 0.8919000994107562,
+  "axle_height": 0.289
+ },
+ "ground_clearance": {
+  "value": 0.11832466896791993,
+  "lowest_object": "black.004",
+  "next_lowest": [
+   [
+    0.1183,
+    "body"
+   ],
+   [
+    0.1979,
+    "bodysills"
+   ],
+   [
+    0.2008,
+    "door_lf"
+   ]
+  ],
+  "suspension_lowest_between_axles": 0.17305977382441068,
+  "note": "wheels, hubs and suspension meshes excluded"
+ },
+ "side_profile_points": {
+  "bumper_nose": {
+   "d": 2.3372200619320438e-08,
+   "z": 0.27275734320565087
+  },
+  "bonnet_leading_edge": {
+   "d": 0.06447511486683322,
+   "z": 0.5199585957637135
+  },
+  "bonnet_rear_edge": {
+   "d": 0.8255374202258181,
+   "z": 0.7456096349197515
+  },
+  "windscreen_base": {
+   "d": 0.8385323697831166,
+   "z": 0.7028875931665909,
+   "note": "bonnet height at windscreen base = this z"
+  },
+  "windscreen_top": {
+   "d": 1.7358591008349327,
+   "z": 1.1310361893854977
+  },
+  "windscreen_angle_deg_from_horizontal": 25.62054415659165,
+  "roof_peak": {
+   "d": 2.3525882352941174,
+   "z": 1.200370192527771
+  },
+  "rear_glass_base": {
+   "d": 3.6940848231138825,
+   "z": 0.9434541968924066
+  },
+  "rear_glass_angle_deg_from_horizontal": 15.48338681805255,
+  "rear_glass_slope_range_deg": [
+   0.3702,
+   17.9103
+  ],
+  "boot_deck_rear_edge": {
+   "d": 3.9455624013720496,
+   "z": 0.867160439491272
+  },
+  "rear_bumper_top": {
+   "d": 3.960132819803354,
+   "z": 0.5251630179062294
+  },
+  "beltline": {
+   "FL": {
+    "source_mesh": "door_lf",
+    "z": 0.7306069584763825,
+    "d_range": [
+     1.1572,
+     2.1985
+    ],
+    "top_z": 1.1190585877292178
+   },
+   "RL": {
+    "source_mesh": "door_lr",
+    "z": 0.789222191343443,
+    "d_range": [
+     2.2049,
+     2.9485
+    ],
+    "top_z": 1.1227999291361865
+   },
+   "FR": {
+    "source_mesh": "door_rf",
+    "z": 0.7306069584763977,
+    "d_range": [
+     1.1573,
+     2.1985
+    ],
+    "top_z": 1.1190585877292474
+   },
+   "RR": {
+    "source_mesh": "door_rr",
+    "z": 0.7892221913434578,
+    "d_range": [
+     2.2049,
+     2.9485
+    ],
+    "top_z": 1.122799566414793
+   }
+  }
+ },
+ "silhouettes": {
+  "stations": 80,
+  "side_profile_centreline": [
+   {
+    "d": 0.025,
+    "top_z": 0.4976,
+    "bottom_z": 0.1455
+   },
+   {
+    "d": 0.075,
+    "top_z": 0.5329,
+    "bottom_z": 0.143
+   },
+   {
+    "d": 0.125,
+    "top_z": 0.562,
+    "bottom_z": 0.1421
+   },
+   {
+    "d": 0.175,
+    "top_z": 0.5894,
+    "bottom_z": 0.1427
+   },
+   {
+    "d": 0.225,
+    "top_z": 0.6148,
+    "bottom_z": 0.1426
+   },
+   {
+    "d": 0.275,
+    "top_z": 0.6378,
+    "bottom_z": 0.1422
+   },
+   {
+    "d": 0.325,
+    "top_z": 0.6581,
+    "bottom_z": 0.1417
+   },
+   {
+    "d": 0.375,
+    "top_z": 0.6763,
+    "bottom_z": 0.1413
+   },
+   {
+    "d": 0.425,
+    "top_z": 0.692,
+    "bottom_z": 0.1409
+   },
+   {
+    "d": 0.475,
+    "top_z": 0.7053,
+    "bottom_z": 0.1404
+   },
+   {
+    "d": 0.525,
+    "top_z": 0.7161,
+    "bottom_z": 0.14
+   },
+   {
+    "d": 0.575,
+    "top_z": 0.7249,
+    "bottom_z": 0.1396
+   },
+   {
+    "d": 0.625,
+    "top_z": 0.7323,
+    "bottom_z": 0.1391
+   },
+   {
+    "d": 0.675,
+    "top_z": 0.7383,
+    "bottom_z": 0.1387
+   },
+   {
+    "d": 0.725,
+    "top_z": 0.7435,
+    "bottom_z": 0.1383
+   },
+   {
+    "d": 0.775,
+    "top_z": 0.7482,
+    "bottom_z": 0.1378
+   },
+   {
+    "d": 0.825,
+    "top_z": 0.7519,
+    "bottom_z": 0.1374
+   },
+   {
+    "d": 0.875,
+    "top_z": 0.729,
+    "bottom_z": 0.1369
+   },
+   {
+    "d": 0.925,
+    "top_z": 0.7602,
+    "bottom_z": 0.1366
+   },
+   {
+    "d": 0.975,
+    "top_z": 0.7912,
+    "bottom_z": 0.1372
+   },
+   {
+    "d": 1.025,
+    "top_z": 0.8215,
+    "bottom_z": 0.1379
+   },
+   {
+    "d": 1.075,
+    "top_z": 0.8509,
+    "bottom_z": 0.1385
+   },
+   {
+    "d": 1.125,
+    "top_z": 0.8796,
+    "bottom_z": 0.1392
+   },
+   {
+    "d": 1.175,
+    "top_z": 0.9075,
+    "bottom_z": 0.1398
+   },
+   {
+    "d": 1.225,
+    "top_z": 0.9339,
+    "bottom_z": 0.1404
+   },
+   {
+    "d": 1.275,
+    "top_z": 0.9593,
+    "bottom_z": 0.141
+   },
+   {
+    "d": 1.325,
+    "top_z": 0.9837,
+    "bottom_z": 0.1415
+   },
+   {
+    "d": 1.375,
+    "top_z": 1.0063,
+    "bottom_z": 0.1421
+   },
+   {
+    "d": 1.425,
+    "top_z": 1.0275,
+    "bottom_z": 0.1427
+   },
+   {
+    "d": 1.475,
+    "top_z": 1.0477,
+    "bottom_z": 0.1432
+   },
+   {
+    "d": 1.525,
+    "top_z": 1.066,
+    "bottom_z": 0.1437
+   },
+   {
+    "d": 1.575,
+    "top_z": 1.0834,
+    "bottom_z": 0.1442
+   },
+   {
+    "d": 1.625,
+    "top_z": 1.0998,
+    "bottom_z": 0.1447
+   },
+   {
+    "d": 1.675,
+    "top_z": 1.1149,
+    "bottom_z": 0.1451
+   },
+   {
+    "d": 1.725,
+    "top_z": 1.1285,
+    "bottom_z": 0.1456
+   },
+   {
+    "d": 1.775,
+    "top_z": 1.1403,
+    "bottom_z": 0.146
+   },
+   {
+    "d": 1.825,
+    "top_z": 1.1508,
+    "bottom_z": 0.1466
+   },
+   {
+    "d": 1.875,
+    "top_z": 1.1602,
+    "bottom_z": 0.1471
+   },
+   {
+    "d": 1.925,
+    "top_z": 1.1683,
+    "bottom_z": 0.1476
+   },
+   {
+    "d": 1.975,
+    "top_z": 1.1754,
+    "bottom_z": 0.1482
+   },
+   {
+    "d": 2.025,
+    "top_z": 1.1817,
+    "bottom_z": 0.1488
+   },
+   {
+    "d": 2.075,
+    "top_z": 1.1869,
+    "bottom_z": 0.1494
+   },
+   {
+    "d": 2.125,
+    "top_z": 1.1913,
+    "bottom_z": 0.1501
+   },
+   {
+    "d": 2.175,
+    "top_z": 1.1948,
+    "bottom_z": 0.1508
+   },
+   {
+    "d": 2.225,
+    "top_z": 1.1973,
+    "bottom_z": 0.1515
+   },
+   {
+    "d": 2.275,
+    "top_z": 1.199,
+    "bottom_z": 0.1522
+   },
+   {
+    "d": 2.325,
+    "top_z": 1.2002,
+    "bottom_z": 0.153
+   },
+   {
+    "d": 2.375,
+    "top_z": 1.2002,
+    "bottom_z": 0.1536
+   },
+   {
+    "d": 2.425,
+    "top_z": 1.1993,
+    "bottom_z": 0.1541
+   },
+   {
+    "d": 2.475,
+    "top_z": 1.1978,
+    "bottom_z": 0.1539
+   },
+   {
+    "d": 2.525,
+    "top_z": 1.1957,
+    "bottom_z": 0.1534
+   },
+   {
+    "d": 2.575,
+    "top_z": 1.1931,
+    "bottom_z": 0.1524
+   },
+   {
+    "d": 2.625,
+    "top_z": 1.1899,
+    "bottom_z": 0.1509
+   },
+   {
+    "d": 2.675,
+    "top_z": 1.1859,
+    "bottom_z": 0.1492
+   },
+   {
+    "d": 2.725,
+    "top_z": 1.1815,
+    "bottom_z": 0.1473
+   },
+   {
+    "d": 2.775,
+    "top_z": 1.1761,
+    "bottom_z": 0.1453
+   },
+   {
+    "d": 2.825,
+    "top_z": 1.1702,
+    "bottom_z": 0.1456
+   },
+   {
+    "d": 2.875,
+    "top_z": 1.1635,
+    "bottom_z": 0.1476
+   },
+   {
+    "d": 2.925,
+    "top_z": 1.1559,
+    "bottom_z": 0.1497
+   },
+   {
+    "d": 2.975,
+    "top_z": 1.1478,
+    "bottom_z": 0.1517
+   },
+   {
+    "d": 3.025,
+    "top_z": 1.1382,
+    "bottom_z": 0.1538
+   },
+   {
+    "d": 3.075,
+    "top_z": 1.128,
+    "bottom_z": 0.1559
+   },
+   {
+    "d": 3.125,
+    "top_z": 1.117,
+    "bottom_z": 0.158
+   },
+   {
+    "d": 3.175,
+    "top_z": 1.1045,
+    "bottom_z": 0.1601
+   },
+   {
+    "d": 3.225,
+    "top_z": 1.091,
+    "bottom_z": 0.1623
+   },
+   {
+    "d": 3.275,
+    "top_z": 1.0766,
+    "bottom_z": 0.1645
+   },
+   {
+    "d": 3.325,
+    "top_z": 1.0616,
+    "bottom_z": 0.1667
+   },
+   {
+    "d": 3.375,
+    "top_z": 1.0461,
+    "bottom_z": 0.1689
+   },
+   {
+    "d": 3.425,
+    "top_z": 1.0303,
+    "bottom_z": 0.1711
+   },
+   {
+    "d": 3.475,
+    "top_z": 1.0144,
+    "bottom_z": 0.1733
+   },
+   {
+    "d": 3.525,
+    "top_z": 0.9983,
+    "bottom_z": 0.1754
+   },
+   {
+    "d": 3.575,
+    "top_z": 0.9822,
+    "bottom_z": 0.1772
+   },
+   {
+    "d": 3.625,
+    "top_z": 0.966,
+    "bottom_z": 0.1787
+   },
+   {
+    "d": 3.675,
+    "top_z": 0.9501,
+    "bottom_z": 0.1804
+   },
+   {
+    "d": 3.725,
+    "top_z": 0.9329,
+    "bottom_z": 0.1819
+   },
+   {
+    "d": 3.775,
+    "top_z": 0.9148,
+    "bottom_z": 0.1836
+   },
+   {
+    "d": 3.825,
+    "top_z": 0.8971,
+    "bottom_z": 0.1862
+   },
+   {
+    "d": 3.875,
+    "top_z": 0.8827,
+    "bottom_z": 0.1877
+   },
+   {
+    "d": 3.925,
+    "top_z": 0.8715,
+    "bottom_z": 0.2263
+   },
+   {
+    "d": 3.975,
+    "top_z": 0.5118,
+    "bottom_z": 0.2926
+   }
+  ],
+  "plan_half_width_body": [
+   {
+    "d": 0.025,
+    "right_x": 0.2748,
+    "left_x": -0.2748,
+    "max_half_width": 0.2748
+   },
+   {
+    "d": 0.075,
+    "right_x": 0.4473,
+    "left_x": -0.4473,
+    "max_half_width": 0.4473
+   },
+   {
+    "d": 0.125,
+    "right_x": 0.5574,
+    "left_x": -0.5574,
+    "max_half_width": 0.5574
+   },
+   {
+    "d": 0.175,
+    "right_x": 0.648,
+    "left_x": -0.648,
+    "max_half_width": 0.648
+   },
+   {
+    "d": 0.225,
+    "right_x": 0.709,
+    "left_x": -0.709,
+    "max_half_width": 0.709
+   },
+   {
+    "d": 0.275,
+    "right_x": 0.7497,
+    "left_x": -0.7497,
+    "max_half_width": 0.7497
+   },
+   {
+    "d": 0.325,
+    "right_x": 0.782,
+    "left_x": -0.782,
+    "max_half_width": 0.782
+   },
+   {
+    "d": 0.375,
+    "right_x": 0.7932,
+    "left_x": -0.7932,
+    "max_half_width": 0.7932
+   },
+   {
+    "d": 0.425,
+    "right_x": 0.7971,
+    "left_x": -0.7971,
+    "max_half_width": 0.7971
+   },
+   {
+    "d": 0.475,
+    "right_x": 0.7994,
+    "left_x": -0.7994,
+    "max_half_width": 0.7994
+   },
+   {
+    "d": 0.525,
+    "right_x": 0.8013,
+    "left_x": -0.8013,
+    "max_half_width": 0.8013
+   },
+   {
+    "d": 0.575,
+    "right_x": 0.803,
+    "left_x": -0.803,
+    "max_half_width": 0.803
+   },
+   {
+    "d": 0.625,
+    "right_x": 0.8042,
+    "left_x": -0.8042,
+    "max_half_width": 0.8042
+   },
+   {
+    "d": 0.675,
+    "right_x": 0.8046,
+    "left_x": -0.8046,
+    "max_half_width": 0.8046
+   },
+   {
+    "d": 0.725,
+    "right_x": 0.8046,
+    "left_x": -0.8046,
+    "max_half_width": 0.8046
+   },
+   {
+    "d": 0.775,
+    "right_x": 0.8044,
+    "left_x": -0.8044,
+    "max_half_width": 0.8044
+   },
+   {
+    "d": 0.825,
+    "right_x": 0.8039,
+    "left_x": -0.8039,
+    "max_half_width": 0.8039
+   },
+   {
+    "d": 0.875,
+    "right_x": 0.8033,
+    "left_x": -0.8033,
+    "max_half_width": 0.8033
+   },
+   {
+    "d": 0.925,
+    "right_x": 0.8019,
+    "left_x": -0.8019,
+    "max_half_width": 0.8019
+   },
+   {
+    "d": 0.975,
+    "right_x": 0.7991,
+    "left_x": -0.7991,
+    "max_half_width": 0.7991
+   },
+   {
+    "d": 1.025,
+    "right_x": 0.793,
+    "left_x": -0.793,
+    "max_half_width": 0.793
+   },
+   {
+    "d": 1.075,
+    "right_x": 0.7887,
+    "left_x": -0.7887,
+    "max_half_width": 0.7887
+   },
+   {
+    "d": 1.125,
+    "right_x": 0.7873,
+    "left_x": -0.7873,
+    "max_half_width": 0.7873
+   },
+   {
+    "d": 1.175,
+    "right_x": 0.7874,
+    "left_x": -0.7874,
+    "max_half_width": 0.7874
+   },
+   {
+    "d": 1.225,
+    "right_x": 0.788,
+    "left_x": -0.788,
+    "max_half_width": 0.788
+   },
+   {
+    "d": 1.275,
+    "right_x": 0.7892,
+    "left_x": -0.7892,
+    "max_half_width": 0.7892
+   },
+   {
+    "d": 1.325,
+    "right_x": 0.8071,
+    "left_x": -0.8071,
+    "max_half_width": 0.8071
+   },
+   {
+    "d": 1.375,
+    "right_x": 0.7923,
+    "left_x": -0.7923,
+    "max_half_width": 0.7923
+   },
+   {
+    "d": 1.425,
+    "right_x": 0.8232,
+    "left_x": -0.8232,
+    "max_half_width": 0.8232
+   },
+   {
+    "d": 1.475,
+    "right_x": 0.7961,
+    "left_x": -0.7961,
+    "max_half_width": 0.7961
+   },
+   {
+    "d": 1.525,
+    "right_x": 0.7982,
+    "left_x": -0.7982,
+    "max_half_width": 0.7982
+   },
+   {
+    "d": 1.575,
+    "right_x": 0.7997,
+    "left_x": -0.7997,
+    "max_half_width": 0.7997
+   },
+   {
+    "d": 1.625,
+    "right_x": 0.801,
+    "left_x": -0.801,
+    "max_half_width": 0.801
+   },
+   {
+    "d": 1.675,
+    "right_x": 0.8022,
+    "left_x": -0.8022,
+    "max_half_width": 0.8022
+   },
+   {
+    "d": 1.725,
+    "right_x": 0.8032,
+    "left_x": -0.8032,
+    "max_half_width": 0.8032
+   },
+   {
+    "d": 1.775,
+    "right_x": 0.8043,
+    "left_x": -0.8043,
+    "max_half_width": 0.8043
+   },
+   {
+    "d": 1.825,
+    "right_x": 0.8062,
+    "left_x": -0.8062,
+    "max_half_width": 0.8062
+   },
+   {
+    "d": 1.875,
+    "right_x": 0.808,
+    "left_x": -0.808,
+    "max_half_width": 0.808
+   },
+   {
+    "d": 1.925,
+    "right_x": 0.8099,
+    "left_x": -0.8099,
+    "max_half_width": 0.8099
+   },
+   {
+    "d": 1.975,
+    "right_x": 0.8116,
+    "left_x": -0.8116,
+    "max_half_width": 0.8116
+   },
+   {
+    "d": 2.025,
+    "right_x": 0.8134,
+    "left_x": -0.8134,
+    "max_half_width": 0.8134
+   },
+   {
+    "d": 2.075,
+    "right_x": 0.815,
+    "left_x": -0.815,
+    "max_half_width": 0.815
+   },
+   {
+    "d": 2.125,
+    "right_x": 0.8162,
+    "left_x": -0.8162,
+    "max_half_width": 0.8162
+   },
+   {
+    "d": 2.175,
+    "right_x": 0.8164,
+    "left_x": -0.8164,
+    "max_half_width": 0.8164
+   },
+   {
+    "d": 2.225,
+    "right_x": 0.8162,
+    "left_x": -0.8162,
+    "max_half_width": 0.8162
+   },
+   {
+    "d": 2.275,
+    "right_x": 0.8158,
+    "left_x": -0.8158,
+    "max_half_width": 0.8158
+   },
+   {
+    "d": 2.325,
+    "right_x": 0.8154,
+    "left_x": -0.8154,
+    "max_half_width": 0.8154
+   },
+   {
+    "d": 2.375,
+    "right_x": 0.8163,
+    "left_x": -0.8162,
+    "max_half_width": 0.8163
+   },
+   {
+    "d": 2.425,
+    "right_x": 0.817,
+    "left_x": -0.817,
+    "max_half_width": 0.817
+   },
+   {
+    "d": 2.475,
+    "right_x": 0.8174,
+    "left_x": -0.8174,
+    "max_half_width": 0.8174
+   },
+   {
+    "d": 2.525,
+    "right_x": 0.8177,
+    "left_x": -0.8177,
+    "max_half_width": 0.8177
+   },
+   {
+    "d": 2.575,
+    "right_x": 0.8178,
+    "left_x": -0.8178,
+    "max_half_width": 0.8178
+   },
+   {
+    "d": 2.625,
+    "right_x": 0.8173,
+    "left_x": -0.8173,
+    "max_half_width": 0.8173
+   },
+   {
+    "d": 2.675,
+    "right_x": 0.8182,
+    "left_x": -0.8182,
+    "max_half_width": 0.8182
+   },
+   {
+    "d": 2.725,
+    "right_x": 0.8199,
+    "left_x": -0.8199,
+    "max_half_width": 0.8199
+   },
+   {
+    "d": 2.775,
+    "right_x": 0.8222,
+    "left_x": -0.8222,
+    "max_half_width": 0.8222
+   },
+   {
+    "d": 2.825,
+    "right_x": 0.8239,
+    "left_x": -0.8239,
+    "max_half_width": 0.8239
+   },
+   {
+    "d": 2.875,
+    "right_x": 0.8253,
+    "left_x": -0.8253,
+    "max_half_width": 0.8253
+   },
+   {
+    "d": 2.925,
+    "right_x": 0.8257,
+    "left_x": -0.8257,
+    "max_half_width": 0.8257
+   },
+   {
+    "d": 2.975,
+    "right_x": 0.826,
+    "left_x": -0.826,
+    "max_half_width": 0.826
+   },
+   {
+    "d": 3.025,
+    "right_x": 0.8253,
+    "left_x": -0.8253,
+    "max_half_width": 0.8253
+   },
+   {
+    "d": 3.075,
+    "right_x": 0.8261,
+    "left_x": -0.8261,
+    "max_half_width": 0.8261
+   },
+   {
+    "d": 3.125,
+    "right_x": 0.8265,
+    "left_x": -0.8265,
+    "max_half_width": 0.8265
+   },
+   {
+    "d": 3.175,
+    "right_x": 0.8264,
+    "left_x": -0.8264,
+    "max_half_width": 0.8264
+   },
+   {
+    "d": 3.225,
+    "right_x": 0.8252,
+    "left_x": -0.8252,
+    "max_half_width": 0.8252
+   },
+   {
+    "d": 3.275,
+    "right_x": 0.8265,
+    "left_x": -0.8265,
+    "max_half_width": 0.8265
+   },
+   {
+    "d": 3.325,
+    "right_x": 0.8294,
+    "left_x": -0.8294,
+    "max_half_width": 0.8294
+   },
+   {
+    "d": 3.375,
+    "right_x": 0.8292,
+    "left_x": -0.8292,
+    "max_half_width": 0.8292
+   },
+   {
+    "d": 3.425,
+    "right_x": 0.8252,
+    "left_x": -0.8252,
+    "max_half_width": 0.8252
+   },
+   {
+    "d": 3.475,
+    "right_x": 0.8173,
+    "left_x": -0.8173,
+    "max_half_width": 0.8173
+   },
+   {
+    "d": 3.525,
+    "right_x": 0.7987,
+    "left_x": -0.7987,
+    "max_half_width": 0.7987
+   },
+   {
+    "d": 3.575,
+    "right_x": 0.7795,
+    "left_x": -0.7795,
+    "max_half_width": 0.7795
+   },
+   {
+    "d": 3.625,
+    "right_x": 0.7593,
+    "left_x": -0.7593,
+    "max_half_width": 0.7593
+   },
+   {
+    "d": 3.675,
+    "right_x": 0.7374,
+    "left_x": -0.7374,
+    "max_half_width": 0.7374
+   },
+   {
+    "d": 3.725,
+    "right_x": 0.7117,
+    "left_x": -0.7117,
+    "max_half_width": 0.7117
+   },
+   {
+    "d": 3.775,
+    "right_x": 0.6784,
+    "left_x": -0.6784,
+    "max_half_width": 0.6784
+   },
+   {
+    "d": 3.825,
+    "right_x": 0.6298,
+    "left_x": -0.6298,
+    "max_half_width": 0.6298
+   },
+   {
+    "d": 3.875,
+    "right_x": 0.5579,
+    "left_x": -0.5579,
+    "max_half_width": 0.5579
+   },
+   {
+    "d": 3.925,
+    "right_x": 0.4508,
+    "left_x": -0.4508,
+    "max_half_width": 0.4508
+   },
+   {
+    "d": 3.975,
+    "right_x": 0.2755,
+    "left_x": -0.2755,
+    "max_half_width": 0.2755
+   }
+  ],
+  "cross_sections": {
+   "front_axle": {
+    "d": 0.6709,
+    "rows": [
+     {
+      "z": 0.03,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.09,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.15,
+      "right_x": 0.529,
+      "left_x": -0.529,
+      "half_width": 0.529
+     },
+     {
+      "z": 0.2101,
+      "right_x": 0.5292,
+      "left_x": -0.5292,
+      "half_width": 0.5292
+     },
+     {
+      "z": 0.2701,
+      "right_x": 0.5293,
+      "left_x": -0.5293,
+      "half_width": 0.5293
+     },
+     {
+      "z": 0.3301,
+      "right_x": 0.5293,
+      "left_x": -0.5293,
+      "half_width": 0.5293
+     },
+     {
+      "z": 0.3901,
+      "right_x": 0.5294,
+      "left_x": -0.5294,
+      "half_width": 0.5294
+     },
+     {
+      "z": 0.4501,
+      "right_x": 0.5294,
+      "left_x": -0.5294,
+      "half_width": 0.5294
+     },
+     {
+      "z": 0.5102,
+      "right_x": 0.5294,
+      "left_x": -0.5294,
+      "half_width": 0.5294
+     },
+     {
+      "z": 0.5702,
+      "right_x": 0.5295,
+      "left_x": -0.5295,
+      "half_width": 0.5295
+     },
+     {
+      "z": 0.6302,
+      "right_x": 0.7898,
+      "left_x": -0.7898,
+      "half_width": 0.7898
+     },
+     {
+      "z": 0.6902,
+      "right_x": 0.7125,
+      "left_x": -0.7125,
+      "half_width": 0.7125
+     },
+     {
+      "z": 0.7502,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.8103,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.8703,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.9303,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.9903,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 1.0503,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 1.1104,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 1.1704,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     }
+    ]
+   },
+   "mid_cabin": {
+    "d": 1.8895,
+    "rows": [
+     {
+      "z": 0.03,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.09,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.15,
+      "right_x": 0.7578,
+      "left_x": -0.7578,
+      "half_width": 0.7578
+     },
+     {
+      "z": 0.2101,
+      "right_x": 0.7759,
+      "left_x": -0.7759,
+      "half_width": 0.7759
+     },
+     {
+      "z": 0.2701,
+      "right_x": 0.7948,
+      "left_x": -0.7948,
+      "half_width": 0.7948
+     },
+     {
+      "z": 0.3301,
+      "right_x": 0.807,
+      "left_x": -0.807,
+      "half_width": 0.807
+     },
+     {
+      "z": 0.3901,
+      "right_x": 0.7976,
+      "left_x": -0.7976,
+      "half_width": 0.7976
+     },
+     {
+      "z": 0.4501,
+      "right_x": 0.7998,
+      "left_x": -0.7998,
+      "half_width": 0.7998
+     },
+     {
+      "z": 0.5102,
+      "right_x": 0.8031,
+      "left_x": -0.8031,
+      "half_width": 0.8031
+     },
+     {
+      "z": 0.5702,
+      "right_x": 0.8045,
+      "left_x": -0.8045,
+      "half_width": 0.8045
+     },
+     {
+      "z": 0.6302,
+      "right_x": 0.8021,
+      "left_x": -0.8021,
+      "half_width": 0.8021
+     },
+     {
+      "z": 0.6902,
+      "right_x": 0.776,
+      "left_x": -0.776,
+      "half_width": 0.776
+     },
+     {
+      "z": 0.7502,
+      "right_x": 0.7403,
+      "left_x": -0.7403,
+      "half_width": 0.7403
+     },
+     {
+      "z": 0.8103,
+      "right_x": 0.705,
+      "left_x": -0.705,
+      "half_width": 0.705
+     },
+     {
+      "z": 0.8703,
+      "right_x": 0.6834,
+      "left_x": -0.6834,
+      "half_width": 0.6834
+     },
+     {
+      "z": 0.9303,
+      "right_x": 0.6598,
+      "left_x": -0.6598,
+      "half_width": 0.6598
+     },
+     {
+      "z": 0.9903,
+      "right_x": 0.6338,
+      "left_x": -0.6338,
+      "half_width": 0.6338
+     },
+     {
+      "z": 1.0503,
+      "right_x": 0.6053,
+      "left_x": -0.6053,
+      "half_width": 0.6053
+     },
+     {
+      "z": 1.1104,
+      "right_x": 0.5767,
+      "left_x": -0.5767,
+      "half_width": 0.5767
+     },
+     {
+      "z": 1.1704,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     }
+    ]
+   },
+   "rear_axle": {
+    "d": 3.1081,
+    "rows": [
+     {
+      "z": 0.03,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.09,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.15,
+      "right_x": 0.5292,
+      "left_x": -0.5292,
+      "half_width": 0.5292
+     },
+     {
+      "z": 0.2101,
+      "right_x": 0.5295,
+      "left_x": -0.5295,
+      "half_width": 0.5295
+     },
+     {
+      "z": 0.2701,
+      "right_x": 0.5296,
+      "left_x": -0.5296,
+      "half_width": 0.5296
+     },
+     {
+      "z": 0.3301,
+      "right_x": 0.5296,
+      "left_x": -0.5296,
+      "half_width": 0.5296
+     },
+     {
+      "z": 0.3901,
+      "right_x": 0.5297,
+      "left_x": -0.5297,
+      "half_width": 0.5297
+     },
+     {
+      "z": 0.4501,
+      "right_x": 0.5297,
+      "left_x": -0.5297,
+      "half_width": 0.5297
+     },
+     {
+      "z": 0.5102,
+      "right_x": 0.5297,
+      "left_x": -0.5297,
+      "half_width": 0.5297
+     },
+     {
+      "z": 0.5702,
+      "right_x": 0.5297,
+      "left_x": -0.5297,
+      "half_width": 0.5297
+     },
+     {
+      "z": 0.6302,
+      "right_x": 0.8211,
+      "left_x": -0.8211,
+      "half_width": 0.8211
+     },
+     {
+      "z": 0.6902,
+      "right_x": 0.7948,
+      "left_x": -0.7948,
+      "half_width": 0.7948
+     },
+     {
+      "z": 0.7502,
+      "right_x": 0.7657,
+      "left_x": -0.7657,
+      "half_width": 0.7657
+     },
+     {
+      "z": 0.8103,
+      "right_x": 0.6939,
+      "left_x": -0.6939,
+      "half_width": 0.6939
+     },
+     {
+      "z": 0.8703,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     },
+     {
+      "z": 0.9303,
+      "right_x": 0.5787,
+      "left_x": -0.5787,
+      "half_width": 0.5787
+     },
+     {
+      "z": 0.9903,
+      "right_x": 0.5509,
+      "left_x": -0.5509,
+      "half_width": 0.5509
+     },
+     {
+      "z": 1.0503,
+      "right_x": 0.5248,
+      "left_x": -0.5248,
+      "half_width": 0.5248
+     },
+     {
+      "z": 1.1104,
+      "right_x": 0.3045,
+      "left_x": -0.3045,
+      "half_width": 0.3045
+     },
+     {
+      "z": 1.1704,
+      "right_x": null,
+      "left_x": null,
+      "half_width": null
+     }
+    ]
+   }
+  },
+  "method": "ray casts against exterior meshes (mirrors removed for plan/sections); side = |x|<=0.1 band"
+ },
+ "lids": {
+  "frunk_lid": {
+   "meshes": [
+    "bonnet_ok"
+   ],
+   "visible_on_top_centreline_d": [
+    0.0691,
+    0.8204
+   ],
+   "visible_front_point": [
+    0.0691,
+    0.5294
+   ],
+   "visible_rear_point": [
+    0.8204,
+    0.7518
+   ],
+   "bbox_min": [
+    -0.6395,
+    0.0645,
+    0.5199
+   ],
+   "bbox_max": [
+    0.6395,
+    0.9931,
+    0.7564
+   ],
+   "hinge_point": [
+    -0.0002,
+    0.9983,
+    0.7523
+   ],
+   "hinge_axis": [
+    [
+     -0.6395,
+     0.9983,
+     0.7523
+    ],
+    [
+     0.6395,
+     0.9983,
+     0.7523
+    ]
+   ],
+   "outline_top_xd": [
+    [
+     -0.6395,
+     0.9927
+    ],
+    [
+     -0.5819,
+     0.6876
+    ],
+    [
+     -0.5352,
+     0.5302
+    ],
+    [
+     -0.443,
+     0.3087
+    ],
+    [
+     -0.3512,
+     0.1474
+    ],
+    [
+     -0.292,
+     0.1093
+    ],
+    [
+     -0.2213,
+     0.0886
+    ],
+    [
+     -0.0547,
+     0.0658
+    ],
+    [
+     0.0937,
+     0.0684
+    ],
+    [
+     0.2598,
+     0.0986
+    ],
+    [
+     0.3512,
+     0.1474
+    ],
+    [
+     0.443,
+     0.3087
+    ],
+    [
+     0.5352,
+     0.5302
+    ],
+    [
+     0.5819,
+     0.6876
+    ],
+    [
+     0.6166,
+     0.8498
+    ],
+    [
+     0.6395,
+     0.9927
+    ]
+   ],
+   "note": "hinge axis runs along x through the original rig's pivot empty"
+  },
+  "boot_lid": {
+   "meshes": [
+    "black_boot",
+    "boot",
+    "chrome_light",
+    "light_turn_lr_boot",
+    "light_turn_rr_boot",
+    "lightrevese_boot",
+    "rear_lightsl",
+    "rear_lightsr",
+    "tembus_boot_ok"
+   ],
+   "visible_on_top_centreline_d": [
+    3.6937,
+    3.9678
+   ],
+   "visible_front_point": [
+    3.6937,
+    0.9435
+   ],
+   "visible_rear_point": [
+    3.9678,
+    0.5318
+   ],
+   "bbox_min": [
+    -0.6312,
+    3.2808,
+    0.5192
+   ],
+   "bbox_max": [
+    0.6312,
+    3.9713,
+    1.0289
+   ],
+   "hinge_point": [
+    -0.0002,
+    3.2945,
+    1.026
+   ],
+   "hinge_axis": [
+    [
+     -0.6312,
+     3.2945,
+     1.026
+    ],
+    [
+     0.6312,
+     3.2945,
+     1.026
+    ]
+   ],
+   "outline_top_xd": [
+    [
+     -0.6312,
+     3.7014
+    ],
+    [
+     -0.5352,
+     3.2808
+    ],
+    [
+     0.5352,
+     3.2808
+    ],
+    [
+     0.6312,
+     3.7014
+    ],
+    [
+     0.5078,
+     3.8576
+    ],
+    [
+     0.4687,
+     3.8871
+    ],
+    [
+     0.3503,
+     3.9299
+    ],
+    [
+     0.2258,
+     3.9555
+    ],
+    [
+     0.0909,
+     3.9689
+    ],
+    [
+     -0.0296,
+     3.971
+    ],
+    [
+     -0.1571,
+     3.9639
+    ],
+    [
+     -0.2258,
+     3.9555
+    ],
+    [
+     -0.3503,
+     3.9299
+    ],
+    [
+     -0.4251,
+     3.9059
+    ],
+    [
+     -0.4687,
+     3.8871
+    ],
+    [
+     -0.5078,
+     3.8576
+    ]
+   ],
+   "note": "hinge axis runs along x through the original rig's pivot empty"
+  }
+ },
+ "internal_space": {
+  "under_bonnet_free_box": {
+   "x": [
+    -0.596,
+    0.596
+   ],
+   "d": [
+    0.3662,
+    0.8385
+   ],
+   "z": [
+    0.5859,
+    0.6725
+   ],
+   "bonnet_underside_profile_centreline": [
+    [
+     0.08,
+     0.5359
+    ],
+    [
+     0.1471,
+     0.5744
+    ],
+    [
+     0.2143,
+     0.6096
+    ],
+    [
+     0.2814,
+     0.6406
+    ],
+    [
+     0.3486,
+     0.667
+    ],
+    [
+     0.4157,
+     0.6894
+    ],
+    [
+     0.4828,
+     0.7072
+    ],
+    [
+     0.55,
+     0.7208
+    ],
+    [
+     0.6171,
+     0.7312
+    ],
+    [
+     0.6843,
+     0.7394
+    ],
+    [
+     0.7514,
+     0.746
+    ],
+    [
+     0.8185,
+     0.7518
+    ]
+   ],
+   "headlight_housing_intrusion": {
+    "note": "lamp housings (ignored for the box) reach back to these d at the given x",
+    "hits": [
+     [
+      -0.4768,
+      0.1601
+     ],
+     [
+      -0.4768,
+      0.2097
+     ],
+     [
+      -0.4768,
+      0.299
+     ],
+     [
+      -0.4768,
+      0.4218
+     ],
+     [
+      0.4768,
+      0.1601
+     ],
+     [
+      0.4768,
+      0.2097
+     ],
+     [
+      0.4768,
+      0.299
+     ],
+     [
+      0.4768,
+      0.4218
+     ]
+    ]
+   },
+   "limits": {
+    "x": "inner faces of front tyres (no clearance margin)",
+    "d_front": "front bumper inner face (80th pct of 20 forward rays, outer shell only)",
+    "d_rear": "windscreen base",
+    "z_top": "bonnet underside (10th pct)",
+    "z_bottom": "highest floor point over the full width = top of the arch liners",
+    "kind": "UPPER SLAB (full width between tyres, above the arches); see deep_well for the part that reaches the floor"
+   },
+   "bumper_inner_face_rays": {
+    "min": 0.0472,
+    "median": 0.2498,
+    "max": 0.4218
+   },
+   "firewall_first_hit_d_from_inside": [
+    1.3092,
+    1.1633,
+    0.8386,
+    0.8387
+   ],
+   "top_range": [
+    0.6425,
+    0.7518
+   ],
+   "bottom_range": [
+    0.1251,
+    0.5859
+   ],
+   "front_arch_top_z": 0.5863,
+   "deep_well": {
+    "x": [
+     -0.4954,
+     0.4954
+    ],
+    "d": [
+     0.3841,
+     0.8185
+    ],
+    "z": [
+     0.1438,
+     0.6756
+    ],
+    "note": "centred band where every column reaches the floor pan (between the arch liners); z = highest floor point to 10th-pct lid underside; column-centre x, no margin"
+   }
+  },
+  "under_boot_free_box": {
+   "x": [
+    -0.594,
+    0.594
+   ],
+   "d": [
+    2.9784,
+    3.8769
+   ],
+   "z": [
+    0.5872,
+    0.8664
+   ],
+   "boot_top_profile_centreline": [
+    [
+     2.9984,
+     0.867
+    ],
+    [
+     3.0765,
+     0.8668
+    ],
+    [
+     3.1545,
+     0.8666
+    ],
+    [
+     3.2326,
+     0.8663
+    ],
+    [
+     3.3106,
+     0.8881
+    ],
+    [
+     3.3887,
+     0.8906
+    ],
+    [
+     3.4667,
+     0.893
+    ],
+    [
+     3.5447,
+     0.9902
+    ],
+    [
+     3.6228,
+     0.965
+    ],
+    [
+     3.7008,
+     0.9414
+    ],
+    [
+     3.7789,
+     0.9134
+    ],
+    [
+     3.8569,
+     0.8873
+    ]
+   ],
+   "limits": {
+    "x": "inner faces of rear tyres",
+    "d_front": "rear seat back (80th pct of 20 forward rays; there is no bulkhead in the reference)",
+    "d_rear": "rear bumper / tail panel inner face (20th pct of 20 rearward rays)",
+    "z_top": "parcel shelf / boot lid underside (10th pct)",
+    "z_bottom": "highest floor point over the full width = arch-liner tops",
+    "kind": "UPPER SLAB (full width between tyres); see deep_well for the part that reaches the floor"
+   },
+   "seat_back_rays": {
+    "min": 0.0596,
+    "median": 2.8636,
+    "max": 2.9786
+   },
+   "bumper_inner_rays": {
+    "min": 3.832,
+    "median": 3.9243,
+    "max": 3.9996
+   },
+   "inner_side_x_at_seed": [
+    -0.5295,
+    0.5295,
+    -0.8117,
+    0.8117
+   ],
+   "rear_arch_top_z": 0.5865,
+   "seed_column": {
+    "d": 3.4081,
+    "gap": [
+     0.8912,
+     0.1704
+    ]
+   },
+   "deep_well": {
+    "x": [
+     -0.4938,
+     0.4938
+    ],
+    "d": [
+     2.9884,
+     3.8669
+    ],
+    "z": [
+     0.2604,
+     0.8665
+    ],
+    "note": "centred band where every column reaches the floor pan (between the arch liners); z = highest floor point to 10th-pct lid underside; column-centre x, no margin"
+   }
+  },
+  "cabin_floor": {
+   "carpet_top": {
+    "front_footwell": {
+     "x": -0.3573,
+     "d": 1.4784,
+     "carpet_top_z": 0.2789
+    },
+    "rear_footwell": {
+     "x": -0.3573,
+     "d": 2.3316,
+     "carpet_top_z": 0.2908
+    }
+   },
+   "floor_pan_underside_mid_wheelbase": {
+    "x=-0.45": 0.14,
+    "x=+0.00": 0.1472,
+    "x=+0.45": 0.14
+   }
+  },
+  "seats_driver_side": {
+   "front": {
+    "backrest_top": [
+     2.1339,
+     1.0134
+    ],
+    "cushion_backrest_junction": [
+     1.9284,
+     0.3637
+    ],
+    "h_point_estimate": [
+     -0.3573,
+     1.8484,
+     0.4437
+    ]
+   },
+   "rear": {
+    "backrest_top": [
+     2.9066,
+     1.0626
+    ],
+    "cushion_backrest_junction": [
+     2.6816,
+     0.4003
+    ],
+    "h_point_estimate": [
+     -0.3573,
+     2.6016,
+     0.4803
+    ]
+   }
+  },
+  "door_split_lines_at_beltline": {
+   "beltline_z": 0.7599,
+   "doors": {
+    "front_left": {
+     "source_mesh": "door_lf",
+     "d_front_edge": 1.1284,
+     "d_rear_edge": 2.1186
+    },
+    "rear_left": {
+     "source_mesh": "door_lr",
+     "d_front_edge": 2.1051,
+     "d_rear_edge": 3.0487
+    },
+    "front_right": {
+     "source_mesh": "door_rf",
+     "d_front_edge": 1.1284,
+     "d_rear_edge": 2.1186
+    },
+    "rear_right": {
+     "source_mesh": "door_rr",
+     "d_front_edge": 2.1051,
+     "d_rear_edge": 3.0487
+    }
+   }
+  }
+ },
+ "charge_port": {
+  "point": [
+   -0.6934,
+   3.6565,
+   0.732
+  ],
+  "surface_normal": [
+   0.9315,
+   -0.1892,
+   -0.3107
+  ],
+  "side": "left (x negative)",
+  "why": "Car-frame left = driver side: the steering wheel sits at x<0 (LHD), and the reference car's rig names wheel_lf/door_lf on that side. The port sits in the rear-left tail-light area on the side face.",
+  "method": "mean (d,z) of the outboard 6 cm of the left tail-light meshes, projected onto the body side by a ray from x=-3",
+  "tail_light_outboard_d_range": [
+   3.4888,
+   3.7667
+  ]
+ },
+ "confidence_notes": [
+  "Rear-glass angle: the glass roof and rear window are one continuous curved mesh; angle is a line fit over the rear 60% between roof peak and glass base (local slope varies 0-18 deg). Medium confidence.",
+  "Cross-sections at the axles: below the arch top the side rays enter the wheel arch (wheels excluded), so the half-width there is the arch-lip/liner, not a solid body side.",
+  "H-points are rough: junction of cushion and backrest from a top-down ray profile at the driver's x, H-point = junction + (0.08 forward, 0.08 up). Low confidence.",
+  "Boot lid: the rig's pivot (boot_dummy) sits under the rear glass, ahead of where the lid becomes visible; the lid mesh has a hidden flange under the glass. Opening around that pivot would swing through the glass \u2014 for our build put the trunk hinge at the lid's visible front edge / rear-glass base.",
+  "Free-space boxes are measured against the OUTER SHELL + floor pan only (the reference's blackout shell, suspension, lamp housings and frunk cowl are game-asset filler and ignored); the boot box also respects the rear seat back and parcel shelf.",
+  "Free-space boxes have NO clearance margin; tyre-inner-face x limits ignore steering lock/suspension travel.",
+  "Charge port point is an approximation of the tail-light side face, not a modelled port (the reference has none)."
+ ]
+}
