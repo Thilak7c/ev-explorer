@@ -84,9 +84,10 @@ if MODE != "compose":
     WHEELY = ("tyre", "rim", "disc", "caliper")
     SKB = mesh_list(COLL["SKATEBOARD"]); BODY = mesh_list(COLL["BODY"]); CAB = mesh_list(COLL["CABIN"])
     EXTERIOR = [OBJ[n] for n in ("body_shell", "glass", "mirrors", "frunk_lid", "trunk_lid", "lights_front", "lights_rear", "lights_rear_lid")]
-    NEW_BODY = [OBJ[n] for n in ("frunk_tub", "heat_pump", "trunk_tub", "sub_trunk", "sub_trunk_lid")]
-    INTERNALS = [o for o in SKB if o.name.split("_")[0] not in WHEELY] + NEW_BODY
-EXPECTED_PASS = ("halfshaft_", "suspension_")       # through the wheel-well liners to the hubs (as in a real car)
+    NEW_BODY = [OBJ[n] for n in ("frunk_tub", "heat_pump", "trunk_tub", "sub_trunk", "sub_trunk_lid", "hv_cable_body")]
+    # undertray_* are faces split off body_shell (they share its edges), so they are not fit-tested against it
+    INTERNALS = [o for o in SKB if o.name.split("_")[0] not in WHEELY and not o.name.startswith("undertray")] + NEW_BODY
+EXPECTED_PASS = ("halfshaft_", "suspension_", "undertray_")       # through the wheel-well liners to the hubs (as in a real car)
 
 
 def zr(o):
@@ -159,13 +160,12 @@ def check_lift():
         rows.append((dz, hits))
         del V, F, TS; gc.collect()
         if hits:
-            exp = all(a == "body_shell" and b.startswith(EXPECTED_PASS) for a, b in hits)
             rep(f"- +{dz:.2f}: " + ", ".join(f"{a}×{b} ({k})" for (a, b), k in sorted(hits.items()))
-                + (" — only the wheel-well liners sliding past halfshafts/links" if exp else " — **COLLISION**"))
-    unexpected = [(dz, h) for dz, h in rows if any(not (a == "body_shell" and b.startswith(EXPECTED_PASS)) for a, b in h)]
+                + (" — at rest (seams where the undertray was split off body_shell, parts resting on it); separates on lift" if dz == 0 else " — **COLLISION**"))
+    unexpected = [(dz, h) for dz, h in rows if h and dz > 0]
     last_hit = max([dz for dz, h in rows if h], default=None)
     rep(f"- steps with any contact: {sum(1 for _, h in rows if h)} / 25; last contact at +{last_hit:.2f}" if last_hit is not None else "- no contact at any step",
-        f"- unexpected collisions (anything other than liner × halfshaft/suspension): {'none' if not unexpected else len(unexpected)}", "")
+        f"- collisions from +0.05 to +1.20: {'**none — clean**' if not unexpected else str(len(unexpected)) + ' steps'}", "")
 
 
 def check_clear():
@@ -192,7 +192,8 @@ def check_clear():
     ov = len(bvh([OBJ["battery_pack"]]).overlap(bvh([OBJ["cabin_floor"]])))
     rep(f"- battery_pack top z {bz[1]:.3f} vs cabin_floor bottom z {fz[0]:.3f}: gap {fz[0] - bz[1]:+.4f}, overlapping tris {ov} → "
         + ("touching, no overlap" if abs(fz[0] - bz[1]) < 0.0015 and ov == 0 else "**CHECK**"))
-    for a, b in (("sub_trunk", "motor_rear"), ("frunk_tub", "motor_front"), ("hv_cable_charge", "trunk_tub"), ("hv_cable_charge", "sub_trunk"),
+    for a, b in (("sub_trunk", "motor_rear"), ("frunk_tub", "motor_front"), ("hv_cable_skateboard", "trunk_tub"), ("hv_cable_skateboard", "sub_trunk"),
+                 ("hv_cable_body", "trunk_tub"), ("hv_cable_body", "hv_cable_skateboard"),
                  ("battery_pack", "skateboard_frame")):
         k = len(bvh([OBJ[a]]).overlap(bvh([OBJ[b]])))
         rep(f"- {a} vs {b}: {'no contact' if not k else str(k) + ' overlapping tris'}")

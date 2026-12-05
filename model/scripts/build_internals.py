@@ -507,9 +507,15 @@ for k in ("FL", "FR", "RL", "RR"):
     susp[k] = to_object("suspension_" + k, mb, [MAT["frame"]], C_SKB)
 
 # ---- h) HV charge cable: port (inside the body side) -> rear edge of the battery pack
+# split at a vertical plug just inside the rear quarter: the body piece lifts straight off the skateboard piece
 HV = IN["hv_cable"]
-path = catmull(HV["path"], per=10)
-hv = to_object("hv_cable_charge", MB().add(*tube(path, HV["r"], 12)), [mat("hv_cable_charge", SY["hv_cable"])], C_SKB, sharp_deg=80)
+J, PL = HV["joint"], HV["plug"]
+mb_b = MB().add(*tube(catmull(HV["path_body"], per=10), HV["r"], 12))
+mb_b.add(*cyl((J[0], J[1], J[2] + PL["gap"] / 2), (J[0], J[1], J[2] + PL["gap"] / 2 + PL["len"]), PL["r"], 16), 1)
+hv_body = to_object("hv_cable_body", mb_b, [mat("hv_cable_body", SY["hv_cable"]), mat("hv_cable_body_plug", SY["structure"])], C_BODY, sharp_deg=80)
+mb_s = MB().add(*tube(catmull(HV["path_skateboard"], per=10), HV["r"], 12))
+mb_s.add(*cyl((J[0], J[1], J[2] - PL["gap"] / 2 - PL["len"]), (J[0], J[1], J[2] - PL["gap"] / 2), PL["r"] * 1.1, 16), 1)
+hv = to_object("hv_cable_skateboard", mb_s, [mat("hv_cable_skateboard", SY["hv_cable"]), mat("hv_cable_skateboard_plug", SY["structure"])], C_SKB, sharp_deg=80)
 
 # ============================================================== BODY additions
 TW = None
@@ -905,6 +911,79 @@ parcel = to_object("parcel_shelf", MB().add(V, F), [mat("parcel_shelf", SY["cabi
 orient_to(parcel, lambda c, n: n.z)
 solidify(parcel, PS["thickness"], -1.0)
 
+# ============================================================== undertray: underbody faces that stay with the skateboard
+# Any body_shell face with a skateboard part directly above it (vertical ray from its centre or corners) would sweep
+# through that part when the body lifts. Those faces move to undertray_front / undertray_rear (SKATEBOARD): the
+# underbody below/around the motors, the sill-lip strip under the frame rails and the liner pieces below the
+# halfshafts / links. At rest nothing changes shape; body_shell keeps the outer skin, sills and liners.
+UT = IN["undertray"]
+bpy.context.view_layer.update()
+sk_obs = [o for o in C_SKB.all_objects if o.type == "MESH" and o.name.split("_")[0] not in ("tyre", "rim", "disc", "caliper")]   # liners clear the tyres on lift (checked by the review)
+SV, SF_ = [], []
+for o in sk_obs:
+    bm_ = bmesh.new(); bm_.from_mesh(o.data); bm_.transform(o.matrix_world)
+    k = len(SV); SV += [v.co.copy() for v in bm_.verts]; SF_ += [tuple(v.index + k for v in f.verts) for f in bm_.faces]; bm_.free()
+shell = OBJ["body_shell"]
+Mw = shell.matrix_world
+up = Vector((0, 0, 1))
+SHV = [Mw @ v.co for v in shell.data.vertices]
+SAMPLES = {}
+for f in shell.data.polygons:                           # centre, near-corners and edge midpoints of every face
+    c = Mw @ f.center; cs = [SHV[i] for i in f.vertices]
+    SAMPLES[f.index] = [c] + [p.lerp(c, UT["corner_pull"]) for p in cs] +                        [((cs[k] + cs[(k + 1) % len(cs)]) / 2).lerp(c, UT["corner_pull"]) for k in range(len(cs))] + [p.lerp(c, 0.5) for p in cs]
+sel = set()
+for it in range(UT["max_iter"]):                        # repeat with the split-off faces counted as skateboard until stable
+    k = len(SV)
+    T_SK = BVHTree.FromPolygons(SV + SHV, SF_ + [tuple(i + k for i in shell.data.polygons[j].vertices) for j in sel])
+    # a hit must be at least min_gap above the sample (edge-sharing neighbours do not count)
+    new = {fi for fi, pts in SAMPLES.items() if fi not in sel and any(
+        (h := T_SK.ray_cast(p + up * 1e-4, up, UT["ray_dist"]))[0] is not None and h[3] > UT["min_gap"] for p in pts)}
+    print("UNDERTRAY iter", it, "new", len(new))
+    if not new:
+        break
+    sel |= new
+for _ in range(UT["grow_rings"]):                       # one ring of neighbours so partially covered faces never clip
+    vs = {v for i in sel for v in shell.data.polygons[i].vertices}
+    sel |= {f.index for f in shell.data.polygons if any(v in vs for v in f.vertices) and (Mw @ f.center).z < UT["grow_max_z"]}
+# sweep pass: lift the remaining shell in steps; faces that still touch the skateboard set join the undertray
+for it in range(UT["max_iter"]):
+    k = len(SV)
+    T_SK = BVHTree.FromPolygons(SV + SHV, SF_ + [tuple(i + k for i in shell.data.polygons[j].vertices) for j in sel])
+    rest = [f.index for f in shell.data.polygons if f.index not in sel]
+    hit = set()
+    for st_ in range(1, UT["sweep_steps"] + 1):
+        dz = Vector((0, 0, UT["sweep_step"] * st_))
+        T_B = BVHTree.FromPolygons([v + dz for v in SHV], [tuple(shell.data.polygons[j].vertices) for j in rest])
+        hit |= {rest[i] for i, _ in T_B.overlap(T_SK)}
+    print("UNDERTRAY sweep", it, "new", len(hit))
+    if not hit:
+        break
+    sel |= hit
+ut_mat = mat("undertray", UT["color"], 0.6)
+
+
+def split_faces(src, name, keep):
+    me = src.data.copy(); me.name = name
+    bm_ = bmesh.new(); bm_.from_mesh(me)
+    bm_.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm_, geom=[f for f in bm_.faces if not keep(f)], context="FACES")
+    bm_.to_mesh(me); bm_.free()
+    o = bpy.data.objects.new(name, me); o.matrix_world = src.matrix_world.copy()
+    me.materials.clear(); me.materials.append(ut_mat)
+    for p in me.polygons:
+        p.material_index = 0
+    C_SKB.objects.link(o)
+    return o
+
+
+dfront = lambda f: to_car(Mw @ f.calc_center_median())[1] < UT["split_d"]
+ut_front = split_faces(shell, "undertray_front", lambda f: f.index in sel and dfront(f))
+ut_rear = split_faces(shell, "undertray_rear", lambda f: f.index in sel and not dfront(f))
+bm_ = bmesh.new(); bm_.from_mesh(shell.data); bm_.faces.ensure_lookup_table()
+bmesh.ops.delete(bm_, geom=[f for f in bm_.faces if f.index in sel], context="FACES")
+bm_.to_mesh(shell.data); bm_.free()
+print("UNDERTRAY faces", len(sel), "front", len(ut_front.data.polygons), "rear", len(ut_rear.data.polygons))
+
 # ============================================================== metadata, anchors
 EXB = MD["body"]; EXC = MD["cabin"]
 LABELS = {
@@ -915,7 +994,8 @@ LABELS = {
     "sub_trunk_lid": ("storage", "Sub-trunk lid"), "heat_pump": ("thermal", "Heat pump"),
     "battery_pack": ("battery", "Battery pack"), "skateboard_frame": ("structure", "Skateboard frame"),
     "motor_front": ("drive", "Front motor"), "motor_rear": ("drive", "Rear motor"),
-    "hv_cable_charge": ("battery", "HV charge cable"),
+    "hv_cable_body": ("battery", "HV charge cable"), "hv_cable_skateboard": ("battery", "HV charge cable"),
+    "undertray_front": ("structure", "Undertray"), "undertray_rear": ("structure", "Undertray"),
     "cabin_floor": ("cabin", "Cabin"), "seat_FL": ("cabin", "Front seat"), "seat_FR": ("cabin", "Front seat"),
     "seat_rear": ("cabin", "Rear seat"), "dash": ("cabin", "Dashboard"), "steering_wheel": ("cabin", "Steering wheel"),
     "door_inner_L": ("cabin", "Door trim"), "door_inner_R": ("cabin", "Door trim"), "parcel_shelf": ("cabin", "Parcel shelf"),
@@ -955,6 +1035,12 @@ for ob in list(OBJ):
         ob["explode"] = ex
     if ob.type == "MESH":
         ob["cast_shadow"] = bool(ob.get("cast_shadow", True)) if ob.name == "mirrors" else True
+for ob in OBJ:                                          # wheel parts that spin about the axle (local X); calipers stay put
+    pre = ob.name.split("_")[0]
+    if ob.type == "MESH" and pre in ("tyre", "rim", "disc", "caliper"):
+        ob["rotate"] = pre != "caliper"
+        if ob["rotate"]:
+            ob["rotate_axis"] = "x"
 ex_note = "car frame [x right+, d back, z up]; body +z 0.90, cabin +z 0.55, motors ±d 0.15 outward, wheels ±x 0.12 outward"
 scene["explode_note"] = ex_note
 OBJ["charge_port"]["system"] = "battery"; OBJ["charge_port"]["label"] = "Charge port"; OBJ["charge_port"]["group"] = "body"
@@ -988,7 +1074,7 @@ anchor("trunk_tub", (0.0, 3.2, IN["trunk_tub"]["floor_z"] + 0.15))
 anchor("sub_trunk", (0.0, (SB_d0 + SB_d1) / 2, ST_["floor_z"] + 0.12))
 mn, mx = bbox_car(heat_pump); anchor("heat_pump", (0.0, (mn[1] + mx[1]) / 2, mx[2]))
 anchor("skateboard_frame", (-(SF["rail_x"][1]), 1.9, SF["rail_z"][1]))
-anchor("hv_cable_charge", tuple(HV["path"][3]))
+anchor("hv_cable_skateboard", tuple(HV["path_skateboard"][3]))
 anchor("cabin_floor", (0.0, 2.3, 0.75))
 cp = OBJ["charge_port"].matrix_world.translation
 anchor("body_shell", (0.0, 2.3, 1.2))

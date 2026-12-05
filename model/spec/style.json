@@ -335,14 +335,17 @@
         "trunk_tub",
         "sub_trunk",
         "sub_trunk_lid",
-        "@CABIN"
+        "@CABIN",
+        "undertray_front",
+        "undertray_rear"
       ],
       "highlight": [
         "battery_pack",
         "motor_front",
         "motor_rear",
         "heat_pump",
-        "hv_cable_charge"
+        "hv_cable_body",
+        "hv_cable_skateboard"
       ],
       "highlight_emission": 0.3,
       "samples": 32,
@@ -354,7 +357,8 @@
         240,
         150
       ]
-    }
+    },
+    "stage": "2.3"
   },
   "systems": {
     "_note": "system colours (Stage 2.2): every new part has its own material mat_<part> tinted from these, satin",
@@ -523,7 +527,17 @@
     "halfshaft_r": 0.016,
     "hv_cable": {
       "r": 0.012,
-      "path": [
+      "joint": [
+        -0.5,
+        3.46,
+        0.31
+      ],
+      "plug": {
+        "r": 0.02,
+        "len": 0.025,
+        "gap": 0.002
+      },
+      "path_body": [
         [
           -0.64,
           3.645,
@@ -537,12 +551,39 @@
         [
           -0.585,
           3.55,
-          0.42
+          0.45
+        ],
+        [
+          -0.52,
+          3.475,
+          0.37
         ],
         [
           -0.5,
           3.46,
-          0.27
+          0.345
+        ],
+        [
+          -0.5,
+          3.46,
+          0.335
+        ]
+      ],
+      "path_skateboard": [
+        [
+          -0.5,
+          3.46,
+          0.285
+        ],
+        [
+          -0.5,
+          3.46,
+          0.275
+        ],
+        [
+          -0.5,
+          3.42,
+          0.262
         ],
         [
           -0.5,
@@ -569,7 +610,8 @@
           2.728,
           0.21
         ]
-      ]
+      ],
+      "_note": "split at a vertical plug (joint z 0.31): hv_cable_body (BODY) lifts straight off hv_cable_skateboard (SKATEBOARD)"
     },
     "frunk_tub": {
       "deep": {
@@ -646,7 +688,20 @@
       "lid_open_note": "max flip for the review render; the parcel shelf above the well limits it"
     },
     "steep_lid_nz": 0.5,
-    "steep_rim_inset": -0.008
+    "steep_rim_inset": -0.008,
+    "undertray": {
+      "color": "#2A2B2D",
+      "split_d": 1.9,
+      "ray_dist": 1.5,
+      "corner_pull": 0.05,
+      "grow_rings": 0,
+      "grow_max_z": 0.45,
+      "_note": "body_shell faces with a skateboard part directly above them stay with the skateboard (lift-clean exploded view)",
+      "max_iter": 8,
+      "min_gap": 0.002,
+      "sweep_step": 0.0125,
+      "sweep_steps": 48
+    }
   },
   "cabin": {
     "_note": "Stage 2.2 cabin (lifts with the body)",
@@ -782,5 +837,16 @@
     ],
     "motor": 0.15,
     "wheel": 0.12
+  },
+  "export": {
+    "draco": {
+      "level": 7,
+      "position_bits": 14,
+      "normal_bits": 10,
+      "texcoord_bits": 12,
+      "color_bits": 10,
+      "generic_bits": 12
+    },
+    "_note": "Draco quantisation: 14-bit positions (~0.3 mm on a 4 m car) keeps the split seams (body/undertray, lids) closed"
   }
 }

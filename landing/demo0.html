@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Explorer — demo 0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #F5F5F3; --ink: #1A1A1A; --muted: #6B6B68; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; }
+  #scroll { position: relative; height: 500vh; }
+  #stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  #word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+          font-weight: 800; font-size: 21vw; letter-spacing: -0.04em; color: #E7E7E4; user-select: none; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  h1 { position: absolute; left: 6vw; top: 9vh; margin: 0; font-weight: 800; font-size: clamp(34px, 5.2vw, 76px);
+       line-height: 1.0; letter-spacing: -0.035em; }
+  #caption { position: absolute; left: 6vw; bottom: 9vh; max-width: 30rem; font-size: clamp(16px, 1.5vw, 21px);
+             font-weight: 500; line-height: 1.35; }
+  #caption span { position: absolute; left: 0; bottom: 0; width: 30rem; max-width: 88vw; opacity: 0; }
+  #bar { position: absolute; left: 6vw; right: 6vw; bottom: 5vh; height: 2px; background: #DEDEDA; }
+  #bar i { display: block; height: 100%; width: 0; background: var(--ink); }
+  #fallback { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center;
+              padding: 2rem; font-size: 18px; color: var(--muted); }
+  footer { padding: 28px 6vw 36px; font-size: 13px; color: var(--muted); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<section id="scroll">
+  <div id="stage">
+    <div id="word" aria-hidden="true">ELECTRIC</div>
+    <canvas id="c"></canvas>
+    <h1>Look under<br>the skin.</h1>
+    <div id="caption" aria-live="polite">
+      <span>A familiar shape. Nothing unusual from the outside.</span>
+      <span>Where's the engine?</span>
+      <span>Battery in the floor. A motor on each axle. Storage where the engine used to be.</span>
+      <span>Low, flat and simple: almost everything heavy sits below your knees.</span>
+      <span>Body up, skateboard down: the whole car in two parts.</span>
+    </div>
+    <div id="bar"><i></i></div>
+    <div id="fallback">This demo needs WebGL, which isn't available in this browser.<br>Try a recent version of Chrome, Edge, Firefox or Safari.</div>
+  </div>
+</section>
+<footer>Not affiliated with or endorsed by Tesla, Inc. · 3D model is illustrative.</footer>
+
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const canvas = document.getElementById("c");
+const hasGL = (() => { try { return !!canvas.getContext("webgl2"); } catch (e) { return false; } })();
+if (!hasGL) {
+  document.getElementById("fallback").style.display = "flex";
+  document.getElementById("word").style.opacity = 0.5;
+  throw new Error("WebGL unavailable");
+}
+
+// ------------------------------------------------------------------ renderer, scene, light
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = true;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.75;
+const key = new THREE.DirectionalLight(0xffffff, 1.5);
+key.position.set(3, 8, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6;
+Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 20 });
+scene.add(key);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e8e4, 0.55));
+
+// contact shadow: a soft blob under the car (cheap) + a faint real shadow
+function blobTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d"), gr = g.createRadialGradient(128, 128, 10, 128, 128, 128);
+  gr.addColorStop(0, "rgba(0,0,0,0.42)"); gr.addColorStop(0.55, "rgba(0,0,0,0.16)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.0), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = 0.002; scene.add(blob);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.10 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+
+// ------------------------------------------------------------------ model
+const draco = new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
+const loader = new GLTFLoader().setDRACOLoader(draco);
+const [gltf, META] = await Promise.all([loader.loadAsync("assets/ev_car.draco.glb"), fetch("assets/ev_car.parts.json").then(r => r.json())]);
+const car = gltf.scene;
+const turntable = new THREE.Group(); turntable.add(car); scene.add(turntable);
+blob.parent = null; turntable.add(blob);                                    // blob turns with the car
+
+function partOf(o) { while (o && !(o.userData && o.userData.system)) o = o.parent; return o; }
+const FADE = [], GLOW = [];
+const GLOW_SYS = new Set(["battery", "storage", "thermal"]);
+car.traverse(o => {
+  if (!o.isMesh) return;
+  const p = partOf(o); if (!p) return;
+  o.castShadow = p.userData.cast_shadow !== false; o.receiveShadow = true;
+  o.material = o.material.clone();                                         // per-mesh so each can fade / glow
+  const m = o.material, sys = p.userData.system, grp = p.userData.group;
+  const glow = GLOW_SYS.has(sys) || p.name === "motor_front" || p.name === "motor_rear";
+  if (glow) { m.emissive = m.color.clone(); m.emissiveIntensity = 0; GLOW.push(m); }
+  else if (grp === "body" || grp === "cabin") { FADE.push({ m, o0: m.opacity, t0: m.transparent, dw: m.depthWrite }); }
+});
+const node = n => car.getObjectByName(n);
+const rest = new Map();
+for (const [n, p] of Object.entries(META.parts)) { const o = node(n); if (o && !p.parent) rest.set(o, { pos: o.position.clone(), ex: new THREE.Vector3(...p.explode) }); }
+const frunk = node("frunk_lid"), frunkQ = frunk.quaternion.clone(), FRUNK_DEG = META.parts.frunk_lid.hinge.test_angle_deg;
+const xAxis = new THREE.Vector3(1, 0, 0), tmpQ = new THREE.Quaternion();
+
+// ------------------------------------------------------------------ scroll -> state (pure function of progress)
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (p, a, b) => clamp((p - a) / (b - a));
+const ease = t => t * t * (3 - 2 * t);
+const START_YAW = THREE.MathUtils.degToRad(-35);                            // 3/4 front
+function stateAt(p) {
+  const turn = ease(seg(p, 0.0, 0.2)), lid = ease(seg(p, 0.2, 0.35)), xray = ease(seg(p, 0.35, 0.55));
+  const orbit = ease(seg(p, 0.55, 0.8)), explode = ease(seg(p, 0.8, 1.0));
+  return { p, yaw: START_YAW + turn * Math.PI / 2 + orbit * Math.PI * 2, lid, xray, explode };
+}
+const caps = [...document.querySelectorAll("#caption span")];
+const capRanges = [[-1, 0.2], [0.2, 0.35], [0.35, 0.55], [0.55, 0.8], [0.8, 2]];
+function apply(s) {
+  turntable.rotation.y = s.yaw;
+  frunk.quaternion.copy(frunkQ).multiply(tmpQ.setFromAxisAngle(xAxis, THREE.MathUtils.degToRad(FRUNK_DEG * s.lid)));
+  for (const f of FADE) {
+    const op = THREE.MathUtils.lerp(f.o0, 0.25, s.xray);
+    f.m.opacity = op; f.m.transparent = f.t0 || s.xray > 0.001; f.m.depthWrite = true;   // one see-through layer, no sorting artefacts
+  }
+  for (const m of GLOW) m.emissiveIntensity = 0.55 * s.xray;
+  for (const [o, r] of rest) o.position.copy(r.pos).addScaledVector(r.ex, s.explode);
+  // camera eases back and up for the exploded view
+  const e = s.explode;
+  const up = s.xray * (1 - 0.4 * e);                                          // look down into the car for the X-ray
+  camera.position.set(0, 1.65 + 1.9 * up + 1.2 * e, 8.6 - 0.6 * up + 1.6 * e);
+  camera.lookAt(0, 0.62 - 0.12 * up + 0.45 * e, 0);
+  caps.forEach((c, i) => {
+    const [a, b] = capRanges[i], w = 0.025;
+    c.style.opacity = clamp(Math.min((s.p - a) / w + 1, (b - s.p) / w)).toFixed(3);
+  });
+  document.querySelector("#bar i").style.width = (s.p * 100).toFixed(2) + "%";
+  window.DEMO_STATE = { p: +s.p.toFixed(4), yaw_deg: +THREE.MathUtils.radToDeg(s.yaw).toFixed(2), lid: +s.lid.toFixed(3),
+                        xray: +s.xray.toFixed(3), explode: +s.explode.toFixed(3) };
+}
+
+// ------------------------------------------------------------------ resize + render on demand
+const section = document.getElementById("scroll");
+function progress() {
+  const r = section.getBoundingClientRect(), span = r.height - window.innerHeight;
+  return span > 0 ? clamp(-r.top / span) : 0;
+}
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 1 ? 40 : 28;                                          // portrait: wider so the car fits
+  camera.updateProjectionMatrix();
+}
+let dirty = true, lastP = -1;
+function frame() {
+  const p = progress();
+  if (p !== lastP || dirty) { apply(stateAt(p)); renderer.render(scene, camera); lastP = p; dirty = false; }
+  requestAnimationFrame(frame);
+}
+window.addEventListener("resize", () => { resize(); dirty = true; });
+resize(); requestAnimationFrame(frame);
+
+window.measureFps = (ms) => new Promise(res => {                           // test hook: forced full renders while sweeping p
+  let n = 0; const t0 = performance.now();
+  (function tick() {
+    const t = performance.now() - t0;
+    apply(stateAt((t / ms) % 1)); renderer.render(scene, camera); n++;
+    if (t < ms) requestAnimationFrame(tick); else { dirty = true; res(+(n * 1000 / t).toFixed(1)); }
+  })();
+});
+window.DEMO_READY = true;
+</script>
+</body>
+</html>
