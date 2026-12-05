@@ -1,7 +1,7 @@
-"""Stage 2.1b review: validate model/build/ev_body.blend against spec/reference.json and render.
+"""Stage review: validate model/build/ev_body.blend against spec/reference.json and render.
 
 Run: blender.exe -b --factory-startup --python model/scripts/review_body.py
-Outputs: model/review/2.1b/report.md + PNG renders (review/ is git-ignored).
+Outputs: model/review/<REVIEW_STAGE, default 2.1c>/report.md + PNG renders (review/ is git-ignored).
 """
 import bpy, bmesh, json, math, os
 import numpy as np
@@ -14,7 +14,9 @@ MODEL = os.path.dirname(HERE)
 REF = json.load(open(os.path.join(MODEL, "spec", "reference.json"), encoding="utf-8"))
 ST = json.load(open(os.path.join(MODEL, "spec", "style.json"), encoding="utf-8"))
 INFO = json.load(open(os.path.join(MODEL, "build", "build_info.json"), encoding="utf-8"))
-OUT = os.path.join(MODEL, "review", "2.1b")
+STAGE = os.environ.get("REVIEW_STAGE", "2.1c")
+PREV = os.environ.get("REVIEW_PREV", "2.1b")
+OUT = os.path.join(MODEL, "review", STAGE)
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=os.path.join(MODEL, "build", "ev_body.blend"))
 scene = bpy.context.scene
@@ -61,7 +63,7 @@ WHEEL_PARTS = [o for o in meshes if o.name.split("_")[0] in ("tyre", "rim", "dis
 TYRES = [o for o in meshes if o.name.startswith("tyre_")]
 body = OBJ["body_shell"]; glass = OBJ["glass"]
 frunk = OBJ["frunk_lid"]; trunk = OBJ["trunk_lid"]
-STATIC = [body, glass, OBJ["lights_front"], OBJ["lights_rear"]]
+STATIC = [body, glass, OBJ["lights_front"], OBJ["lights_rear"]] + ([OBJ["cabin_backdrop"]] if "cabin_backdrop" in OBJ else [])
 
 
 def pct(a, b):
@@ -202,14 +204,16 @@ scene.view_settings.look = "None"
 ONLY = [n for n in os.environ.get("REVIEW_ONLY", "").split(",") if n]
 try: scene.eevee.taa_render_samples = int(os.environ.get("REVIEW_SAMPLES", "64"))
 except Exception: pass
-for attr, val in (("use_shadows", True), ("use_raytracing", True)):
+for attr, val in (("use_shadows", True), ("use_raytracing", True),
+                  ("shadow_pool_size", ST.get("review", {}).get("shadow_pool", "512"))):
     try: setattr(scene.eevee, attr, val)
     except Exception: pass
 BG = srgb_to_lin("#F5F5F3")
 w = bpy.data.worlds.new("studio"); scene.world = w; w.use_nodes = True
 nt = w.node_tree; nt.nodes.clear()
 lp = nt.nodes.new("ShaderNodeLightPath")
-b_env = nt.nodes.new("ShaderNodeBackground"); b_env.inputs[0].default_value = (*BG, 1); b_env.inputs[1].default_value = 0.22
+RV = ST.get("review", {})
+b_env = nt.nodes.new("ShaderNodeBackground"); b_env.inputs[0].default_value = (*BG, 1); b_env.inputs[1].default_value = RV.get("env_strength", 0.22)
 b_cam = nt.nodes.new("ShaderNodeBackground"); b_cam.inputs[0].default_value = (*BG, 1); b_cam.inputs[1].default_value = 1.0
 mix = nt.nodes.new("ShaderNodeMixShader"); outw = nt.nodes.new("ShaderNodeOutputWorld")
 nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs[0])
@@ -219,16 +223,20 @@ nt.links.new(mix.outputs[0], outw.inputs[0])
 
 def area(name, loc, energy, size):
     L = bpy.data.lights.new(name, "AREA"); L.energy = energy; L.size = size
+    # explicit light reach: EEVEE otherwise derives a cut-off radius from light_threshold and culls the light
+    # per screen tile at that radius -> the blocky stair-step patches seen in the 2.1b renders
+    L.use_custom_distance = True; L.cutoff_distance = RV.get("light_cutoff_distance", 40.0)
     o = bpy.data.objects.new(name, L); scene.collection.objects.link(o)
     o.location = loc
     o.rotation_euler = (Vector((0, 0, 0.5)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
     return o
 
 
-area("key", (4, -3, 6), 120, 5)
-area("fill", (-5, 2, 4), 45, 6)
-area("top", (0, 0, 7), 60, 7)
-area("rim", (0, 6, 3), 35, 4)
+LE = RV.get("lights", {"key": 120, "fill": 45, "top": 60, "rim": 35})
+area("key", (4, -3, 6), LE["key"], 5)
+area("fill", (-5, 2, 4), LE["fill"], 6)
+area("top", (0, 0, 7), LE["top"], 7)
+area("rim", (0, 6, 3), LE["rim"], 4)
 
 # ground: exactly background colour, darkened only by ambient occlusion (contact shadow)
 gm = bpy.data.materials.new("ground_ao"); gm.use_nodes = True
@@ -370,14 +378,40 @@ for nm, p in REF["side_profile_points"].items():
 img.pixels.foreach_set(px.ravel()); img.filepath_raw = p7; img.file_format = "PNG"; img.save()
 
 # ---------------- 08 x-ray: glass + body at 35% alpha
-for o in (body, glass, frunk, trunk):
+XA = ST["materials"]["glass"].get("xray_alpha", 0.35)
+for o in [body, glass, frunk, trunk] + ([OBJ["cabin_backdrop"]] if "cabin_backdrop" in OBJ else []):
     for m in o.data.materials:
         b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
         if b:
-            b.inputs["Alpha"].default_value = 0.35
+            b.inputs["Alpha"].default_value = XA
             try: m.surface_render_method = "BLENDED"
             except Exception: pass
 frame(deg_dir(60, 25), 50); render("08_xray_test")
+
+# ---------------- 10 compare: previous stage (left) vs this stage (right), front34 / rear34 / straight rear
+def load_px(path):
+    im = bpy.data.images.load(path, check_existing=False)
+    w_, h_ = im.size
+    a = np.array(im.pixels[:], dtype=np.float32).reshape(h_, w_, 4)
+    bpy.data.images.remove(im)
+    return a
+
+
+CMP = [n for n in ("01_front34", "03_rear34", "09_rear_port_check")]
+prev_dir = os.path.join(MODEL, "review", PREV)
+if all(os.path.exists(os.path.join(prev_dir, n + ".png")) and os.path.exists(os.path.join(OUT, n + ".png")) for n in CMP):
+    tiles = [[load_px(os.path.join(d_, n + ".png"))[::2, ::2] for d_ in (prev_dir, OUT)] for n in CMP]
+    th, tw = tiles[0][0].shape[:2]
+    canvas = np.ones((th * len(CMP), tw * 2 + 8, 4), dtype=np.float32)
+    canvas[..., :3] = 0.2
+    for r_, (a_, b_) in enumerate(tiles):                    # image rows are bottom-up in Blender
+        y0 = (len(CMP) - 1 - r_) * th
+        canvas[y0:y0 + th, :tw] = a_; canvas[y0:y0 + th, tw + 8:] = b_
+    cim = bpy.data.images.new("_cmp", tw * 2 + 8, th * len(CMP), alpha=True)
+    cim.pixels.foreach_set(canvas.ravel()); cim.filepath_raw = os.path.join(OUT, "10_compare.png"); cim.file_format = "PNG"; cim.save()
+    REP_CMP = f"10_compare: left = {PREV}, right = {STAGE}; rows = front34, rear34, straight rear"
+else:
+    REP_CMP = "10_compare: skipped (previous renders missing)"
 
 # ============================================================== 6) brand check, triangles, materials
 bc = os.path.join(MODEL, "..", ".brandcheck")
@@ -445,28 +479,36 @@ REP.append(f"\n### Open floor\n- d {fo[0]:.3f} → {fo[1]:.3f} (between the arch
 REP.append("- full-resolution polygons are in `model/build/build_info.json`")
 
 REP.append("\n## 9. Deviations from the given numbers and approximations\n")
+BSx = ST["body"]; SSx = BSx["section_shape"]; SLx = BSx["shoulder_line"]
 REP += [
     f"- frunk hole rear edge d {fr['hole_d'][1]:.3f} (spec: windscreen base 0.839): lid rear/hinge {fr['lid_rear_d']:.3f} and recess {fr['recess_rear_d']:.3f} sit 0.003 ahead of the glass, the hole is a 0.02 overlap inside the lid.",
-    f"- trunk hole top edge starts just behind the rear-glass base (recess 3.697, lid/hinge {tr['hinge'][1]:.3f}, hole {min(p[1] for p in tr['hole_poly']):.3f} vs spec 3.694) for the same glass clearance; the hinge sits on the lid's front edge at z {tr['hinge'][2]:.3f}.",
-    "- cowl: the reference dips to z 0.703 at the windscreen base (glass tucked under the bonnet); the body here meets the glass at the bonnet line (~0.745-0.77), so top-profile deviation peaks there (max 0.045 at d 0.875).",
-    "- subdivision: 0 levels; the loft is generated directly at final density (167 stations x 78 ring verts) so the cabin opening and glass base stay vertex-exact.",
-    f"- canopy shape uses extra style parameters not in the spec: canopy exponent {ST['greenhouse']['canopy_exponent']}, tumblehome {ST['greenhouse']['tumblehome']}; roof rails at 80% canopy height.",
+    f"- trunk hole top edge starts just behind the rear-glass base (lid/hinge {tr['hinge'][1]:.3f}, hole {min(p[1] for p in tr['hole_poly']):.3f} vs spec 3.694) for the same glass clearance; the hinge sits on the lid's front edge at z {tr['hinge'][2]:.3f}.",
+    "- cowl: the reference dips to z 0.703 at the windscreen base (glass tucked under the bonnet); the body here meets the glass at the bonnet line (~0.745-0.77), so top-profile deviation peaks there.",
+    f"- subdivision: 0 levels; the loft is generated directly at final density ({INFO['stations']} stations x {INFO['ring_vertices']} ring verts) so the cabin opening and glass base stay vertex-exact.",
+    f"- section shape (style choice, not in the spec): superellipse upper {SSx['upper']} / lower {SSx['lower']} (flatter, more vertical sides), nose lower {SSx['nose_lower']}, tail upper {SSx['tail_upper']} / lower {SSx['tail_lower']}; lower-half tuck nose {SSx['lower_tuck']['nose']} / tail {SSx['lower_tuck']['tail']} (zero at the widest point, so plan half-widths are unchanged).",
+    f"- shoulder feature line {SLx['z_below_belt']} below the {ST['greenhouse']['beltline_z']} beltline: the section above it is inset by {SLx['inset']} (soft step over {SLx['blend']}); the glass base follows it, so the shoulder at the beltline is ~{SLx['inset']} narrower than the pure superellipse.",
+    f"- canopy shape uses extra style parameters not in the spec: canopy exponent {ST['greenhouse']['canopy_exponent']}, tumblehome {ST['greenhouse']['tumblehome']}; roof rails at {int(ST['greenhouse']['rail_height_fraction'] * 100)}% canopy height; pillar bands are a single eased A-rail-C curve per side sampled on the glass surface, landing where the shoulder reaches the beltline; ahead of the A-pillar foot the windscreen's lower corners (below the beltline) are covered by a body-colour cowl fill lying on the glass (2.5-6 mm proud).",
     "- front tyre radius 0.289 instead of 0.284 (+1.75%) so the tyre touches Z=0 at the spec axle height 0.289; rims include a 0.004 lip (+1.8%).",
-    "- width excl. mirrors 1.656 vs 1.699 (-2.5%, FLAG): the built body follows the 80-station plan half-widths (max 0.829 -> 1.659); the larger overall reference figure comes from parts between/outside the stations, so it was not chased.",
-    "- ground clearance 0.137 vs 0.118 (FLAG): the body underside follows the measured centreline bottom profile (0.137-0.145, deviation max 0.015); the 0.118 reference value is the lowest separate underbody part, not modelled.",
+    "- width excl. mirrors vs the 1.699 reference: the body follows the 80-station plan half-widths (max 0.829 -> 1.659); the larger overall reference figure comes from parts between/outside the stations, so it was not chased.",
+    "- ground clearance vs 0.118: the body underside follows the measured centreline bottom profile; the 0.118 reference value is the lowest separate underbody part, not modelled.",
     "- wheel-arch flares: the lower body side is eased out to the local plan width around the arches (not in the spec) so the arch cut keeps the measured width.",
-    "- mirrors centred in the reference mirror envelope (d 1.418, z 0.805), stalk at z 0.77.",
-    f"- charge-port door outline centre lowered to z {INFO['charge_port']['door_centre_z']:.3f} (marker stays at 0.732) to keep the outline below the beltline; the 0.002 groove is a thin inset band (groove-coloured strip 0.0008 proud of the surface), not a boolean cut.",
+    f"- mirrors: compact wing housing (span {ST['mirrors']['span']}, thickness {ST['mirrors']['thickness']}) on a short stalk from the door top; tip at the reference width incl. mirrors, centred in the reference mirror box (d 1.418, z 0.805); dark mirror face on the rear.",
+    f"- charge-port door outline centre lowered to z {INFO['charge_port']['door_centre_z']:.3f} (marker stays at 0.732) to keep the outline below the beltline; the groove is a thin inset band, not a boolean cut. The marker empty is hide_render (never rendered); the red dot only appears in 09.",
     "- rear light strip at z 0.735 (below the 0.760 beltline) so it can wrap from the trunk lid onto the rear quarters; front strips at z 0.465.",
-    "- trunk/frunk recess depth 0.020 (style), lid underside clearance 0.008.",
+    f"- trunk outline: width limit Gaussian-smoothed over {ST['trunk'].get('outline_smooth_samples')} samples + softmin {ST['trunk'].get('outline_softmin')} + corner fillet r {ST['trunk'].get('corner_radius')}; the smoothing uses up to {INFO.get('trunk_outline_excess') or 0:.3f} of the {ST['trunk']['edge_margin']} edge margin at the deck-to-tail transition.",
+    "- trunk/frunk recess depth 0.020 (style), lid underside clearance 0.008; lid shading keeps edges sharp only above 65 deg.",
+    f"- glass at rest: #15171B, alpha {ST['materials']['glass']['alpha']} (dark, ~85% opaque); X-ray value {ST['materials']['glass'].get('xray_alpha')} kept in style.json (used for 08).",
+    "- cabin_backdrop: temporary dark tub (interior_dark) inside the cabin, narrowed to clear the tyres at the arches; replaced by the real cabin in Stage 2.2. Wheel wells: dark arch band + inner wall (only behind / above the tyre).",
+    f"- review lighting: area lights get an explicit {ST.get('review', {}).get('light_cutoff_distance')} m reach (the 2.1b stair-step patches were EEVEE per-tile light culling at the threshold radius, not geometry); energies lowered accordingly; shadow rays {ST.get('review', {}).get('shadow_rays')}.",
     "- contact shadow = ground plane emitting exactly the background colour, darkened by an Ambient Occlusion node (EEVEE), not a real shadow catcher.",
 ]
+REP.append("\n" + REP_CMP)
 
-hdr = ["# Stage 2.1b review — original stylised EV body", "",
+hdr = [f"# Stage {STAGE} review — original stylised EV body", "",
        "Built only from `model/spec/reference.json` + `model/spec/style.json`; nothing from `ref_private/` was read.", "",
        "Renders: 01_front34, 02_side, 03_rear34 (car-left / charge-port side), 04_top, 05_lids_open, 06_wheel_closeup, "
        "07_overlay_side (grey = built silhouette, red = reference top/bottom centreline, blue = reference tyres, orange = profile points), "
-       "08_xray_test, 09_rear_port_check.", ""]
+       "08_xray_test, 09_rear_port_check, 10_compare.", ""]
 open(os.path.join(OUT, "report.md"), "w", encoding="utf-8").write("\n".join(hdr + REP) + "\n")
 json.dump(dict(dims=[(n, float(a), float(b), float(p), f) for n, a, b, p, f in DIM_ROWS],
                profile={k: [float(v[0]), float(v[1])] for k, v in PROF.items()},
