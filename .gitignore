@@ -13,3 +13,7 @@ node_modules/
 
 # local brand-name list for brand scans (kept out of the repo on purpose)
 .brandcheck
+
+# Downloaded candidate models (third-party, never commit)
+model/candidates/
+/*.zip
