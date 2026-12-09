@@ -7,7 +7,7 @@
 <meta name="description" content="Scroll through an electric car: frunk, battery, motors, charge port, storage and the skateboard underneath.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Inter:wght@400;500;800&display=swap" rel="stylesheet">
 <style>
   :root { --bg: #F5F5F3; --ink: #1A1A1A; --muted: #6B6B68; --card: #FFFFFF; }
   * { box-sizing: border-box; }
@@ -19,13 +19,95 @@
   #word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
           font-weight: 800; font-size: 20vw; letter-spacing: -0.045em; color: #E6E6E3; user-select: none; }
   #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #hero { position: absolute; left: 6vw; top: 10vh; pointer-events: none; }
+  #hero { position: absolute; inset: 0; padding: 10vh 6vw 0; pointer-events: none; }
   #hero h1 { margin: 0; font-weight: 800; font-size: clamp(36px, 5.4vw, 80px); line-height: 1.0; letter-spacing: -0.035em; max-width: 11em; }
   #hero p { margin: 0.6em 0 0; font-weight: 800; font-size: clamp(17px, 1.6vw, 24px); color: var(--muted); letter-spacing: -0.01em; }
-  .cap { position: absolute; left: 6vw; bottom: 9vh; width: min(30rem, 88vw); padding: 22px 26px 24px; background: var(--card);
-         border-radius: 22px; box-shadow: 0 10px 34px rgba(0,0,0,0.07); opacity: 0; pointer-events: none; }
-  .cap h2 { margin: 0; font-weight: 800; font-size: clamp(26px, 2.7vw, 40px); line-height: 1.04; letter-spacing: -0.03em; }
-  .cap p { margin: 0.45em 0 0; font-weight: 800; font-size: clamp(15px, 1.25vw, 19px); line-height: 1.3; color: var(--muted); letter-spacing: -0.005em; }
+  /* ---- kids' section cards: the wrapper (.cap) is faded by the scroll code; the card inside takes taps */
+  .cap { position: absolute; top: 0; bottom: 0; width: 380px; display: flex; align-items: center; opacity: 0; pointer-events: none; }
+  .cap.left { left: 5vw; } .cap.right { right: 5vw; }
+  .card { position: relative; width: 100%; background: var(--card); border-radius: 20px; padding: 24px 24px 22px; overflow: hidden;
+          box-shadow: 0 12px 36px rgba(0,0,0,0.09); pointer-events: auto; }
+  .card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px; background: var(--ac); }
+  .card.rainbow { border: 3px solid transparent; background: linear-gradient(#fff, #fff) padding-box,
+                  linear-gradient(120deg, #2F6BFF, #22A06B, #F59E0B, #F97316, #E5484D, #8E4EC6) border-box; }
+  .card .top { display: flex; align-items: center; gap: 12px; }
+  .card .icon { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 22px;
+                background: var(--tint); box-shadow: inset 0 0 0 2px var(--ac); }
+  .card h2 { margin: 0; font-weight: 800; font-size: clamp(26px, 2.5vw, 36px); line-height: 1.04; letter-spacing: -0.03em; }
+  .kid { font-family: Fredoka, Inter, system-ui, sans-serif; font-weight: 400; }
+  .card .what { margin: 14px 0 0; font-size: 19px; line-height: 1.5; color: var(--ink); }
+  .card .what .k { display: block; font-weight: 600; color: var(--ink2); font-size: 15px; letter-spacing: 0.02em; text-transform: uppercase; margin-bottom: 2px; }
+  .card .chip { margin: 14px 0 0; padding: 10px 14px 11px; border-radius: 16px; background: var(--tint); font-size: 17px; line-height: 1.45; color: var(--ink); }
+  .card .chip b { font-weight: 600; color: var(--ink2); }
+  .try { display: flex; align-items: center; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
+  .btn { font: 600 17px/1 Fredoka, Inter, system-ui, sans-serif; color: #fff; background: var(--ink2); border: 0; border-radius: 999px;
+         padding: 12px 20px 13px; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,0.18); }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.18); }
+  .btn:focus-visible, .slot:focus-visible, input:focus-visible { outline: 3px solid #1A1A1A; outline-offset: 3px; }
+  .status { font-weight: 600; font-size: 18px; color: var(--ink2); min-width: 5em; }
+  /* battery meter */
+  .meter { position: relative; width: 96px; height: 36px; border: 3px solid #1A1A1A; border-radius: 8px; padding: 3px; }
+  .meter::after { content: ""; position: absolute; right: -9px; top: 9px; width: 5px; height: 12px; border-radius: 0 3px 3px 0; background: #1A1A1A; }
+  .meter i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, #E5484D, #F59E0B 45%, #22A06B 80%); }
+  .meter.go i { width: 100%; transition: width 1.6s cubic-bezier(.35,.1,.25,1); }
+  /* plug + socket */
+  .plugset { position: relative; width: 132px; height: 40px; }
+  .plugset .socket { position: absolute; right: 0; top: 2px; width: 40px; height: 36px; border-radius: 10px; background: #2A2C30; }
+  .plugset .socket::before, .plugset .socket::after { content: ""; position: absolute; top: 13px; width: 7px; height: 10px; border-radius: 3px; background: #0E0F11; }
+  .plugset .socket::before { left: 10px; } .plugset .socket::after { right: 10px; }
+  .plugset .plug { position: absolute; left: 0; top: 8px; width: 50px; height: 24px; transition: transform 0.6s cubic-bezier(.3,.1,.2,1); }
+  .plugset .plug::before { content: ""; position: absolute; left: 0; top: 9px; width: 22px; height: 6px; border-radius: 3px; background: #F97316; }
+  .plugset .plug::after { content: ""; position: absolute; left: 20px; top: 0; width: 24px; height: 24px; border-radius: 6px; background: #F97316;
+                          box-shadow: 8px 0 0 -6px #555, 8px 0 0 -6px #555; }
+  .plugset .plug b { position: absolute; right: 0; top: 7px; width: 7px; height: 10px; border-radius: 2px; background: #666; }
+  .plugset.in .plug { transform: translateX(62px); }
+  .plugset .led { position: absolute; right: 15px; top: -10px; width: 10px; height: 10px; border-radius: 50%; background: #C9CBCE; }
+  .plugset.lit .led { background: #22C55E; box-shadow: 0 0 10px #22C55E; }
+  .plugset.fast .led { animation: blink 0.28s steps(1) infinite; }
+  .plugset.slow .led { animation: blink 0.9s steps(1) infinite; }
+  @keyframes blink { 50% { background: #C9CBCE; box-shadow: none; } }
+  /* Zip */
+  .zip { width: 44px; height: 52px; flex: none; filter: drop-shadow(0 0 6px rgba(34,211,238,0.75)); }
+  .bubble { display: flex; align-items: center; gap: 12px; }
+  .bubble p { position: relative; margin: 0; padding: 12px 16px 13px; background: #fff; border-radius: 18px; font-size: 18px; line-height: 1.45;
+              color: var(--ink); box-shadow: 0 8px 26px rgba(0,0,0,0.08); }
+  .bubble p::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; width: 14px; height: 14px; background: #fff; transform: rotate(45deg); }
+  .hero-bubble { position: absolute; left: 6vw; bottom: 10vh; max-width: 470px; }
+  #hero .bubble p { margin: 0; font-weight: 400; font-size: 18px; color: var(--ink); letter-spacing: 0; line-height: 1.45; }
+  .finale .bubble { margin-top: 12px; } .finale .bubble p { box-shadow: none; background: #EEF9FC; }
+  .finale .bubble p::before { background: #EEF9FC; }
+  /* badges */
+  .slots { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .slot { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px;
+          border: 2px dashed #9A9A96; color: #5E5E5A; background: #fff; font-family: Fredoka, Inter, sans-serif; font-weight: 600; }
+  .slot.on { border: 2px solid var(--ac); background: var(--tint); }
+  .slot.pop { animation: pop 0.55s cubic-bezier(.3,1.6,.5,1); }
+  .slot.pop::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; pointer-events: none;
+                     background: radial-gradient(circle, rgba(255,215,0,0.0) 40%, rgba(255,215,0,0.9) 42%, rgba(255,215,0,0) 60%);
+                     animation: sparkle 0.6s ease-out forwards; }
+  @keyframes pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  @keyframes sparkle { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+  #tray { position: fixed; top: 14px; right: 14px; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 7px 12px 7px 14px;
+          background: rgba(255,255,255,0.94); border-radius: 999px; box-shadow: 0 6px 22px rgba(0,0,0,0.10); }
+  #tray .t { font: 600 14px/1 Fredoka, Inter, sans-serif; color: var(--muted); }
+  #count { font: 600 16px/1 Fredoka, Inter, sans-serif; color: var(--ink); min-width: 2.4em; text-align: right; }
+  #toast { position: fixed; top: 70px; right: 14px; z-index: 21; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px;
+           background: #fff; border-radius: 999px; box-shadow: 0 8px 26px rgba(0,0,0,0.14); font: 600 16px/1.2 Fredoka, Inter, sans-serif;
+           opacity: 0; transform: translateY(-8px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+  #toast.show { opacity: 1; transform: none; }
+  #toast .zip { width: 28px; height: 34px; }
+  .wall { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 14px 0 0; padding: 0; }
+  .wall .slot { width: 40px; height: 40px; font-size: 20px; }
+  .cert { margin-top: 14px; padding: 12px 14px; border: 2px dashed #C9A227; border-radius: 14px; background: #FFFBEB; }
+  .cert label { display: block; font-size: 15px; color: #5E5E5A; }
+  .cert input { width: 100%; margin-top: 4px; padding: 8px 10px; font: 400 17px Fredoka, Inter, sans-serif; border: 2px solid #D6D6D2; border-radius: 10px; }
+  .cert .ct { margin: 8px 0 0; font-weight: 600; font-size: 19px; color: #7A5A00; }
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+  #confetti i { position: absolute; width: 10px; height: 14px; border-radius: 2px; animation: confetti 1.5s cubic-bezier(.2,.6,.4,1) forwards; }
+  @keyframes confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+                        100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+  .sentinel { position: absolute; left: 0; width: 1px; height: 100vh; pointer-events: none; visibility: hidden; }
   #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   #label { position: absolute; left: 0; top: 0; padding: 10px 14px 11px; background: var(--card); border-radius: 14px;
            box-shadow: 0 6px 22px rgba(0,0,0,0.10); pointer-events: none; opacity: 0; white-space: nowrap; will-change: transform; }
@@ -44,15 +126,40 @@
   body.nogl #scroll { display: none; }
   body.nogl #fallback { display: block; }
   @media (max-aspect-ratio: 1/1) {
-    #hero { left: 6vw; right: 6vw; top: 7vh; }
+    #hero { padding: 7vh 6vw 0; }
     #word { font-size: 25vw; align-items: flex-start; padding-top: 34vh; }
-    .cap { left: 4vw; right: 4vw; width: auto; bottom: 7vh; padding: 16px 18px 18px; border-radius: 18px; }
-    #bar { bottom: 3vh; }
+    .cap { left: 3vw; right: 3vw; width: auto; top: auto; bottom: 66px; display: block; }
+    .cap.left, .cap.right { left: 3vw; right: 3vw; }
+    .card { padding: 16px 16px 15px; }
+    .card .icon { width: 34px; height: 34px; font-size: 18px; }
+    .card h2 { font-size: 24px; }
+    .card .what { margin-top: 8px; font-size: 16px; line-height: 1.4; }
+    .card .what .k { font-size: 12px; }
+    .card .chip { margin-top: 8px; padding: 7px 11px 8px; font-size: 15px; line-height: 1.35; }
+    .try { margin-top: 10px; gap: 10px; }
+    .btn { font-size: 15px; padding: 10px 16px 11px; }
+    .bubble p, #hero .bubble p { font-size: 16px; }
+    .hero-bubble { left: 4vw; right: 4vw; bottom: 82px; }
+    .zip { width: 36px; height: 43px; }
+    .finale .bubble { margin-top: 8px; }
+    .wall { margin-top: 8px; gap: 6px; } .wall .slot { width: 36px; height: 36px; font-size: 18px; }
+    .cert { margin-top: 8px; padding: 8px 10px; } .cert .ct { font-size: 17px; margin-top: 6px; }
+    #tray { top: auto; bottom: 0; left: 0; right: 0; border-radius: 18px 18px 0 0; justify-content: center; padding: 10px 10px 12px; }
+    #tray .t { display: none; }
+    .slots { gap: 5px; } #tray .slot { width: 32px; height: 32px; font-size: 16px; }
+    #toast { top: auto; bottom: 70px; right: auto; left: 50%; transform: translate(-50%, 8px); }
+    #toast.show { transform: translate(-50%, 0); }
+    #bar { top: 0; bottom: auto; left: 0; right: 0; }
+    footer { padding-bottom: 80px; }
     #label { padding: 6px 10px 7px; border-radius: 10px; }
     #label b { font-size: 13px; }
     #label span { font-size: 11px; }
     #label i { left: 10px; top: 10px; width: 6px; height: 6px; }
     #label b, #label span { padding-left: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slot.pop, .slot.pop::after, .plugset .led, #confetti i { animation: none !important; }
+    .meter.go i, .plugset .plug, #toast { transition: none !important; }
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
@@ -66,6 +173,17 @@
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs><radialGradient id="zipg" cx="45%" cy="62%" r="62%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#A5F3FC"/><stop offset="1" stop-color="#06B6D4"/></radialGradient></defs>
+  <symbol id="zip" viewBox="0 0 100 120">
+    <path d="M50 4 C58 28 88 52 88 80 A38 38 0 0 1 12 80 C12 52 42 28 50 4 Z" fill="url(#zipg)" stroke="#0E7490" stroke-width="3"/>
+    <ellipse cx="37" cy="76" rx="6.5" ry="9.5" fill="#0B3440"/><ellipse cx="63" cy="76" rx="6.5" ry="9.5" fill="#0B3440"/>
+    <circle cx="39" cy="72" r="2.3" fill="#fff"/><circle cx="65" cy="72" r="2.3" fill="#fff"/>
+    <path d="M37 95 Q50 106 63 95" fill="none" stroke="#0B3440" stroke-width="4.5" stroke-linecap="round"/>
+  </symbol>
+</svg>
+<aside id="tray" aria-label="Explorer badges"><span class="t">Badges</span><ul class="slots" id="trayslots"></ul><span id="count" aria-live="polite">0/7</span></aside>
+<div id="toast" role="status" aria-live="polite"><svg class="zip" aria-hidden="true" focusable="false"><use href="#zip"/></svg><span>Badge unlocked!</span></div>
 <main>
 <section id="scroll" aria-label="How an electric car works">
   <div id="stage">
@@ -73,8 +191,77 @@
     <canvas id="c" aria-hidden="true"></canvas>
     <svg id="lines" aria-hidden="true"><line id="lead" stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round"/><circle id="dot" r="4" fill="#1A1A1A"/></svg>
     <div id="label" aria-hidden="true"><i></i><b></b><span></span></div>
-    <div id="hero"><h1>How an electric car works.</h1><p>Scroll to look inside.</p></div>
-    <div id="caps" aria-live="polite"></div>
+    <div id="hero"><h1>How an electric car works.</h1><p>Scroll to look inside.</p>
+      <div class="bubble hero-bubble kid"><svg class="zip" aria-hidden="true" focusable="false"><use href="#zip"/></svg><p>Hi, I'm Zip — a tiny spark of electricity! Scroll down, explore the car and collect all 7 explorer badges.</p></div></div>
+    <div id="caps">
+    <div class="cap right" data-s="1" style="--ac:#22A06B;--ink2:#146C47;--tint:#E3F5EC">
+      <article class="card" aria-labelledby="h1">
+        <div class="top"><span class="icon" aria-hidden="true">🧳</span><h2 id="h1">No engine here.</h2></div>
+        <p class="what kid"><span class="k">What is it?</span>Lift the bonnet of a petrol car and you'll find a big engine. This car has no engine there — just an empty space for your stuff! It's called a frunk: a front trunk.</p>
+        <p class="chip kid"><span aria-hidden="true">💡</span> <b>Did you know?</b> The frunk holds over 110 litres — about the size of a big suitcase.</p>
+        
+      </article>
+    </div>
+    <div class="cap left" data-s="2" style="--ac:#2F6BFF;--ink2:#1E4FCB;--tint:#E6EEFF">
+      <article class="card" aria-labelledby="h2">
+        <div class="top"><span class="icon" aria-hidden="true">🔋</span><h2 id="h2">The big battery.</h2></div>
+        <p class="what kid"><span class="k">What is it?</span>This flat blue slab under the floor is the battery. It stores the electricity that makes the car go. Because it lies low under your feet, the car stays steady on corners.</p>
+        <p class="chip kid"><span aria-hidden="true">💡</span> <b>Did you know?</b> It's made of lithium-ion cells — the same kind of battery as in phones and tablets, just many, many more of them!</p>
+        <div class="try"><button class="btn" type="button" data-try="charge">Tap to charge</button><div class="meter" role="img" aria-label="Battery meter"><i></i></div><span class="status kid" aria-live="polite"></span></div>
+      </article>
+    </div>
+    <div class="cap right" data-s="3" style="--ac:#F59E0B;--ink2:#7F5300;--tint:#FEF3DC">
+      <article class="card" aria-labelledby="h3">
+        <div class="top"><span class="icon" aria-hidden="true">⚡</span><h2 id="h3">Motor at the front.</h2></div>
+        <p class="what kid"><span class="k">What is it?</span>Electric motors turn electricity into spinning. This one turns the front wheels. The box on top, called the inverter, changes the battery's electricity into the kind the motor needs.</p>
+        <p class="chip kid"><span aria-hidden="true">💡</span> <b>Did you know?</b> When it isn't needed, the front motor can rest and spin freely to save energy.</p>
+        
+      </article>
+    </div>
+    <div class="cap left" data-s="4" style="--ac:#F59E0B;--ink2:#7F5300;--tint:#FEF3DC">
+      <article class="card" aria-labelledby="h4">
+        <div class="top"><span class="icon" aria-hidden="true">⚙️</span><h2 id="h4">Motor at the back.</h2></div>
+        <p class="what kid"><span class="k">What is it?</span>The rear motor does most of the driving. And here's a surprise: electric cars don't change gears — there's just one!</p>
+        <p class="chip kid"><span aria-hidden="true">💡</span> <b>Did you know?</b> When the car slows down, the motors work like generators and send energy back into the battery. That's called regenerative braking.</p>
+        
+      </article>
+    </div>
+    <div class="cap left" data-s="5" style="--ac:#F97316;--ink2:#A9480B;--tint:#FEECDF">
+      <article class="card" aria-labelledby="h5">
+        <div class="top"><span class="icon" aria-hidden="true">🔌</span><h2 id="h5">Plug in here.</h2></div>
+        <p class="what kid"><span class="k">What is it?</span>This little door at the back-left is where the charging cable plugs in. Electricity travels through a thick orange cable to the battery.</p>
+        <p class="chip kid"><span aria-hidden="true">💡</span> <b>Did you know?</b> While the car charges, a small light by the port blinks green — and it blinks slower as the battery gets full.</p>
+        <div class="try"><button class="btn" type="button" data-try="plug">Tap to plug in</button><div class="plugset" role="img" aria-label="Charging plug and socket"><span class="plug"><b></b></span><span class="socket"></span><span class="led"></span></div><span class="status kid" aria-live="polite"></span></div>
+      </article>
+    </div>
+    <div class="cap left" data-s="6" style="--ac:#22A06B;--ink2:#146C47;--tint:#E3F5EC">
+      <article class="card" aria-labelledby="h6">
+        <div class="top"><span class="icon" aria-hidden="true">🎒</span><h2 id="h6">More storage.</h2></div>
+        <p class="what kid"><span class="k">What is it?</span>The whole back of the car lifts up — that's the liftgate. Under the boot floor there's a secret hiding place too: the sub-trunk!</p>
+        <p class="chip kid"><span aria-hidden="true">💡</span> <b>Did you know?</b> The liftgate can open up to about 2.3 metres high — taller than most grown-ups.</p>
+        
+      </article>
+    </div>
+    <div class="cap left" data-s="7" style="--ac:#3A3D42;--ink2:#3A3D42;--tint:#ECEDEF">
+      <article class="card rainbow" aria-labelledby="h7">
+        <div class="top"><span class="icon" aria-hidden="true">🛹</span><h2 id="h7">The skateboard.</h2></div>
+        <p class="what kid"><span class="k">What is it?</span>Lift the body off and look underneath: battery in the middle, a motor at each end and a wheel at each corner. Engineers call this the 'skateboard'.</p>
+        <p class="chip kid"><span aria-hidden="true">💡</span> <b>Did you know?</b> An electric car has no exhaust pipe, so it doesn't puff out smoke while it drives.</p>
+        
+      </article>
+    </div>
+    <div class="cap right" data-s="8" style="--ac:#06B6D4;--ink2:#0E5E70;--tint:#E0F7FB">
+      <article class="card finale" aria-labelledby="h8">
+        <h2 id="h8">Now you know.</h2>
+        <div class="bubble kid"><svg class="zip" aria-hidden="true" focusable="false"><use href="#zip"/></svg><p>You did it! You're now a certified EV Explorer!</p></div>
+        <ul class="wall slots" aria-label="Your explorer badges"></ul>
+        <div class="cert kid"><label for="ev-name">Your name (stays on this page only)</label>
+          <input id="ev-name" type="text" maxlength="24" autocomplete="off" spellcheck="false">
+          <p class="ct" aria-live="polite"><span aria-hidden="true">🏅 </span><span class="ctx">Certified EV Explorer</span></p></div>
+        <div class="try"><button class="btn" type="button" id="celebrate">Celebrate!</button><span class="status kid" aria-live="polite"></span></div>
+      </article>
+    </div>
+    </div>
     <div id="bar"><i></i></div>
   </div>
 </section>
@@ -113,15 +300,11 @@ const POSES = [
 const N = SECTIONS.length, T_END = N - 1;
 
 // captions (+ static fallback text)
-const capsEl = document.getElementById("caps");
-const caps = SECTIONS.map((s, i) => {
-  if (i === 0) return document.getElementById("hero");
-  const d = document.createElement("div"); d.className = "cap";
-  d.innerHTML = `<h2>${s.h}</h2><p>${s.p}</p>`; capsEl.appendChild(d); return d;
-});
+const caps = SECTIONS.map((s, i) => i === 0 ? document.getElementById("hero") : document.querySelector(`.cap[data-s="${i}"]`));
 document.getElementById("fallback").innerHTML =
   `<p class="note">The 3D car needs WebGL, which isn't available in this browser. Here is the tour as text.</p>` +
-  SECTIONS.map(s => `<h2>${s.h}</h2><p>${s.p}</p>`).join("");
+  SECTIONS.map((s, i) => { const c = caps[i].querySelector(".what"), f = caps[i].querySelector(".chip");
+    return `<h2>${s.h}</h2><p>${c ? c.lastChild.textContent : s.p}</p>` + (f ? `<p>${f.textContent}</p>` : ""); }).join("");
 
 // ===================================================================== WebGL check
 const canvas = document.getElementById("c");
@@ -376,6 +559,102 @@ window.EV = {
   scrollToSection: (i) => { const y = i * window.innerHeight; if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); ScrollTrigger.update(); },
   scrollToProgress: (p) => { const y = p * (document.getElementById("scroll").offsetHeight - window.innerHeight); if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); ScrollTrigger.update(); },
 };
+</script>
+<script>
+// Kids' layer: badges, toast, "Try it" buttons, certificate, confetti. Pure DOM; it never touches the 3D scene or the scroll timeline.
+(() => {
+  const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const BADGES = [
+    { s: 1, name: "Frunk Finder", emoji: "🧳", ac: "#22A06B", tint: "#E3F5EC" },
+    { s: 2, name: "Battery Boss", emoji: "🔋", ac: "#2F6BFF", tint: "#E6EEFF" },
+    { s: 3, name: "Motor Master", emoji: "⚡", ac: "#F59E0B", tint: "#FEF3DC" },
+    { s: 4, name: "Gear Guru", emoji: "⚙️", ac: "#F59E0B", tint: "#FEF3DC" },
+    { s: 5, name: "Plug Pro", emoji: "🔌", ac: "#F97316", tint: "#FEECDF" },
+    { s: 6, name: "Space Explorer", emoji: "🎒", ac: "#22A06B", tint: "#E3F5EC" },
+    { s: 7, name: "Skateboard Engineer", emoji: "🛹", ac: "#3A3D42", tint: "#ECEDEF" },
+  ];
+  const earned = new Set();                                   // lives only on this page: reset on reload, never stored
+  const lists = [document.getElementById("trayslots"), document.querySelector(".wall")];
+  const slots = lists.map(ul => BADGES.map(b => {
+    const li = document.createElement("li"); li.className = "slot"; li.style.setProperty("--ac", b.ac); li.style.setProperty("--tint", b.tint);
+    ul.appendChild(li); return li;
+  }));
+  function paint() {
+    BADGES.forEach((b, k) => slots.forEach(list => {
+      const li = list[k], on = earned.has(b.s);
+      li.classList.toggle("on", on);
+      li.innerHTML = on ? `<span aria-hidden="true">${b.emoji}</span>` : `<span aria-hidden="true">?</span>`;
+      li.setAttribute("aria-label", `${b.name} badge: ${on ? "earned" : "not yet"}`); li.title = on ? b.name : "Not yet";
+    }));
+    document.getElementById("count").textContent = `${earned.size}/7`;
+  }
+  const toast = document.getElementById("toast"), toastText = toast.querySelector("span");
+  let toastTimer = 0;
+  function earn(s) {
+    if (earned.has(s)) return;
+    earned.add(s); paint();
+    const k = BADGES.findIndex(b => b.s === s);
+    if (!REDUCED) slots.forEach(list => { const li = list[k]; li.classList.remove("pop"); void li.offsetWidth; li.classList.add("pop"); });
+    toastText.textContent = `Badge unlocked! ${BADGES[k].name}`;
+    toast.classList.add("show"); clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
+  }
+  paint();
+  // one invisible 100vh marker per section inside the scroll area: >= 50 % in view = that section's card is showing
+  const scroller = document.getElementById("scroll");
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting && e.intersectionRatio >= 0.5) { const s = +e.target.dataset.s; if (s >= 1 && s <= 7) earn(s); }
+  }), { threshold: [0.5] });
+  for (let i = 0; i < 9; i++) {
+    const d = document.createElement("div"); d.className = "sentinel"; d.dataset.s = i; d.style.top = `${i * 100}vh`;
+    scroller.appendChild(d); io.observe(d);
+  }
+  // Try it: charge the battery
+  document.querySelectorAll('[data-try="charge"]').forEach(btn => btn.addEventListener("click", () => {
+    const box = btn.parentElement, m = box.querySelector(".meter"), st = box.querySelector(".status");
+    m.classList.remove("go"); st.textContent = ""; void m.offsetWidth;
+    if (REDUCED) { m.querySelector("i").style.width = "100%"; st.textContent = "Full!"; return; }
+    m.querySelector("i").style.width = ""; m.classList.add("go"); st.textContent = "Charging…";
+    clearTimeout(btn._t); btn._t = setTimeout(() => { st.textContent = "Full!"; }, 1650);
+  }));
+  // Try it: plug in
+  document.querySelectorAll('[data-try="plug"]').forEach(btn => btn.addEventListener("click", () => {
+    const box = btn.parentElement, ps = box.querySelector(".plugset"), st = box.querySelector(".status");
+    (btn._t || []).forEach(clearTimeout); ps.className = "plugset"; st.textContent = ""; void ps.offsetWidth;
+    if (REDUCED) { ps.classList.add("in", "lit"); st.textContent = "Charging!"; return; }
+    ps.classList.add("in");
+    btn._t = [setTimeout(() => ps.classList.add("lit", "fast"), 650),
+              setTimeout(() => { ps.classList.remove("fast"); ps.classList.add("slow"); }, 2100),
+              setTimeout(() => { st.textContent = "Charging!"; }, 2500)];
+  }));
+  // certificate: the name stays in this page only (no storage, nothing sent)
+  const nameIn = document.getElementById("ev-name"), ctx = document.querySelector(".cert .ctx");
+  nameIn.addEventListener("input", () => {
+    const n = nameIn.value.trim();
+    ctx.textContent = n ? `Certified EV Explorer: ${n}` : "Certified EV Explorer";
+  });
+  // celebrate: confetti on tap only
+  const COLS = ["#2F6BFF", "#22A06B", "#F59E0B", "#F97316", "#E5484D", "#8E4EC6", "#06B6D4"];
+  document.getElementById("celebrate").addEventListener("click", e => {
+    const st = e.currentTarget.parentElement.querySelector(".status");
+    st.textContent = "Hooray!";
+    if (REDUCED) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    let layer = document.getElementById("confetti");
+    if (layer) layer.remove();
+    layer = document.createElement("div"); layer.id = "confetti"; layer.setAttribute("aria-hidden", "true"); document.body.appendChild(layer);
+    for (let k = 0; k < 70; k++) {
+      const i = document.createElement("i"), a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 260;
+      i.style.left = `${r.left + r.width / 2}px`; i.style.top = `${r.top + r.height / 2}px`;
+      i.style.background = COLS[k % COLS.length];
+      i.style.setProperty("--dx", `${Math.cos(a) * v}px`); i.style.setProperty("--dy", `${Math.sin(a) * v * 0.8 + 160}px`);
+      i.style.setProperty("--r", `${(Math.random() - 0.5) * 900}deg`);
+      layer.appendChild(i);
+    }
+    setTimeout(() => layer.remove(), 1700);
+  });
+  window.KIDS = { earned: () => [...earned].sort() };            // read-only test hook
+})();
 </script>
 </body>
 </html>
