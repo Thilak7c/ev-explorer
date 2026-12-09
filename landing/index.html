@@ -19,11 +19,12 @@
   #word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
           font-weight: 800; font-size: 20vw; letter-spacing: -0.045em; color: #E6E6E3; user-select: none; }
   #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #hero { position: absolute; inset: 0; padding: 10vh 6vw 0; pointer-events: none; }
+  #hero { position: absolute; inset: 0; padding: 10vh 6vw 0; pointer-events: none; will-change: opacity; }
   #hero h1 { margin: 0; font-weight: 800; font-size: clamp(36px, 5.4vw, 80px); line-height: 1.0; letter-spacing: -0.035em; max-width: 11em; }
   #hero p { margin: 0.6em 0 0; font-weight: 800; font-size: clamp(17px, 1.6vw, 24px); color: var(--muted); letter-spacing: -0.01em; }
   /* ---- kids' section cards: the wrapper (.cap) is faded by the scroll code; the card inside takes taps */
-  .cap { position: absolute; top: 0; bottom: 0; width: 380px; display: flex; align-items: center; opacity: 0; pointer-events: none; }
+  .cap { position: absolute; top: 0; bottom: 0; width: 380px; display: flex; align-items: center; opacity: 0; pointer-events: none; 
+         will-change: opacity, transform; }   /* own compositor layer: fades never repaint the card */
   .cap.left { left: 5vw; } .cap.right { right: 5vw; }
   .card { position: relative; width: 100%; background: var(--card); border-radius: 20px; padding: 24px 24px 22px; overflow: hidden;
           box-shadow: 0 12px 36px rgba(0,0,0,0.09); pointer-events: auto; }
@@ -128,13 +129,13 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   #label { position: absolute; left: 0; top: 0; padding: 10px 14px 11px; background: var(--card); border-radius: 14px;
-           box-shadow: 0 6px 22px rgba(0,0,0,0.10); pointer-events: none; opacity: 0; white-space: nowrap; will-change: transform; }
+           box-shadow: 0 6px 22px rgba(0,0,0,0.10); pointer-events: none; opacity: 0; white-space: nowrap; will-change: transform, opacity; }
   #label b { display: block; font-weight: 800; font-size: 16px; letter-spacing: -0.01em; }
   #label span { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
   #label i { position: absolute; left: 14px; top: 13px; width: 8px; height: 8px; border-radius: 50%; }
   #label b, #label span { padding-left: 16px; }
   #bar { position: absolute; left: 6vw; right: 6vw; bottom: 4vh; height: 2px; background: #DEDEDA; }
-  #bar i { display: block; height: 100%; width: 0; background: var(--ink); }
+  #bar i { display: block; height: 100%; width: 100%; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
   #fallback { display: none; max-width: 40rem; margin: 0 auto; padding: 12vh 6vw 6vh; }
   #fallback h2 { font-weight: 800; font-size: 30px; letter-spacing: -0.03em; margin: 1.6em 0 0.2em; line-height: 1.05; }
   #fallback p { font-weight: 800; color: var(--muted); margin: 0; }
@@ -344,16 +345,34 @@ const { gsap, Observer } = window;
 gsap.registerPlugin(Observer);
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// ===================================================================== transition timing (all seconds; ?speed=0.75 slower, ?speed=1.25 faster)
+const CONFIG = {
+  speed: (() => { const v = parseFloat(new URLSearchParams(location.search).get("speed")); return v >= 0.25 && v <= 4 ? v : 1; })(),
+  // one step s(i)→s(i+1), scaled by the size of the move: 2.2 s small · 2.6 s base · up to 3.4 s for big turns / explode
+  steps: [2.6, 2.6, 2.2, 3.0, 2.2, 2.6, 3.4, 3.0],   // hero→frunk, →battery, →front motor, →rear motor (120° turn), →charge port, →boot, →skateboard (160° + explode), →finale
+  base: 2.6, jumpPerSection: 0.35, jumpMax: 4.0,      // dot jumps over several sections: one direct glide, max 4 s
+  ease: "sine.inOut",                                // car + camera: gentle start and stop
+  out: 0.35,                                          // 0 → 0.35 s: old label retracts, old card fades + slides out
+  moveStart: 0.15, moveEndGap: 0.4,                   // 0.15 s → end − 0.4 s: car / camera move, X-ray + highlight crossfade
+  labelIn: 0.6, cardIn: 0.45, cardShift: 12,          // last 0.6 s: new label line draws in · last 0.45 s: new card (+12 px → 0)
+  cooldown: 0.25,                                     // input stays locked 250 ms after a step (trackpad inertia)
+  reducedFade: 0.4,                                   // prefers-reduced-motion: 0.4 s cross-fade, no motion
+  dpr: 1.75, dprMobile: 1.5,
+};
+
 // ===================================================================== renderer, light, contact shadow
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
 } catch (e) { document.body.classList.add("nogl"); window.EV = { ready: true, nogl: true }; throw e; }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// small / touch screens: no per-frame shadow-map pass (the static contact-shadow texture below stays); desktop keeps the
+// soft cast shadow (≈0.5 ms a frame). Decided once at load: toggling it later would recompile every shader.
+const SMALL_SCREEN = Math.min(innerWidth, innerHeight) < 600 || window.matchMedia("(pointer: coarse)").matches;
+renderer.shadowMap.enabled = !SMALL_SCREEN; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+scene.matrixWorldAutoUpdate = false;                                 // world matrices are updated once per frame in update()
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.75;
 const key = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -389,16 +408,27 @@ const REST_BOX = new THREE.Box3().setFromObject(car);
 function partOf(o) { while (o && !(o.userData && o.userData.system)) o = o.parent; return o; }
 const isWheel = n => /^(tyre|rim|disc|caliper)_/.test(n);
 const GREY = new THREE.Color("#D9D9D6");
-const MATS = [];
-car.traverse(o => {
-  if (!o.isMesh) return;
+const MATS = [], MESHES = [];
+car.traverse(o => { if (o.isMesh) MESHES.push(o); });                // collected first: the X-ray back-face copies are added below
+MESHES.forEach(o => {
   const p = partOf(o); if (!p) return;
   o.castShadow = p.userData.cast_shadow !== false; o.receiveShadow = true;
   o.material = o.material.clone();                                   // per mesh: each fades / tints on its own
   const m = o.material, sys = p.userData.system;
   const cls = isWheel(p.name) ? "wheel" : (sys === "body" || sys === "cabin") ? "shell" : "internal";
+  const hs = SECTIONS.find(s => s.part === p.name);
   MATS.push({ o, m, part: p.name, cls, c0: m.color.clone(), o0: m.opacity, t0: m.transparent, dw0: m.depthWrite,
-              e0: m.emissive ? m.emissive.clone() : null, ei0: m.emissiveIntensity ?? 1 });
+              e0: m.emissive ? m.emissive.clone() : null, ei0: m.emissiveIntensity ?? 1, hcol: hs ? new THREE.Color(hs.color) : null });
+  // every material that may ever fade is transparent from the start (at opacity 1 it looks the same), so a fade only
+  // changes uniforms and never forces a shader recompile mid-transition; originally see-through ones draw last
+  m.transparent = true; m.forceSinglePass = true; o.renderOrder = MATS.at(-1).t0 ? 3 : 0;
+  // X-ray: a double-sided shell panel draws its back faces first (this copy) and its front faces last, so the fade from
+  // opaque is continuous (no far-panel pop) and the settled X-ray matches the old two-pass look; shown only in X-ray
+  if (cls === "shell" && m.side === THREE.DoubleSide) {
+    const back = new THREE.Mesh(o.geometry, m.clone());
+    back.material.side = THREE.BackSide; back.visible = false; back.castShadow = false; back.renderOrder = 2;
+    o.add(back); MATS.at(-1).back = back;
+  }
 });
 
 // charge-port glow (the port door is part of the body shell): a soft orange disc on the car-left rear quarter
@@ -422,30 +452,32 @@ const xAxis = new THREE.Vector3(1, 0, 0), tmpQ = new THREE.Quaternion();
 const LIDS = ["frunk_lid", "liftgate"].map(n => ({ o: node(n), q0: node(n).quaternion.clone(), deg: META.parts[n].hinge.open_deg }));
 const anchorOf = n => node("anchor_" + n) || node(n);
 
-// ===================================================================== master timeline (stepped between section labels, nothing autoplays)
+// ===================================================================== master timeline (seconds; stepped label to label, nothing autoplays)
+// yaw: every neighbour pair takes the short way round (|Δ| ≤ 180°)
+for (let i = 1; i < N; i++) { const d = POSES[i].yaw - POSES[i - 1].yaw; POSES[i].yaw -= 360 * Math.round(d / 360); }
+const T0 = [0];
+for (let i = 1; i < N; i++) T0[i] = T0[i - 1] + CONFIG.steps[i - 1];
+const T_TOTAL = T0[T_END];
 const S = { ...POSES[0] };
-const tl = gsap.timeline({ paused: true, defaults: { ease: REDUCED ? "none" : "power2.inOut" } });
-for (let i = 1; i < N; i++) {
-  const dur = REDUCED ? 0.001 : 0.5;
-  tl.to(S, { ...POSES[i], duration: dur }, REDUCED ? i - 0.5 : i - 0.62);
+const tl = gsap.timeline({ paused: true });
+for (let i = 1; i < N; i++) {                                        // only the pose lives on the timeline; fromTo keeps it deterministic
+  const D = CONFIG.steps[i - 1];
+  tl.fromTo(S, { ...POSES[i - 1] }, { ...POSES[i], duration: D - CONFIG.moveStart - CONFIG.moveEndGap, ease: CONFIG.ease, immediateRender: false },
+            T0[i - 1] + CONFIG.moveStart);
 }
-tl.set({}, {}, T_END);                                                // timeline length = 8 units, one per section
-for (let i = 0; i < N; i++) tl.addLabel("s" + i, i);                 // settled frame of every section
-gsap.ticker.lagSmoothing(0);                                          // steps take real time even when frames are slow
+tl.set({}, {}, T_TOTAL);
+for (let i = 0; i < N; i++) tl.addLabel("s" + i, T0[i]);             // settled frame of every section
+gsap.ticker.lagSmoothing(250, 33);                                    // a one-off hitch (> 250 ms) is absorbed instead of skipping ahead
 let dirty = true;
 tl.eventCallback("onUpdate", () => { dirty = true; });
 
-// ===================================================================== per-frame state from the timeline time
+// ===================================================================== per-frame state
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = t => t * t * (3 - 2 * t);
-// 0..1 window around section i: rises over [i-a1, i-a0], falls over [i+a0, i+a1]
-function win(t, i, a0, a1) {
-  const up = i === 0 ? 1 : smooth(clamp((t - (i - a1)) / (a1 - a0)));
-  const dn = i === T_END ? 1 : smooth(clamp(((i + a1) - t) / (a1 - a0)));
-  return Math.min(up, dn);
-}
-const tmpC = new THREE.Color(), V = new THREE.Vector3(), V2 = new THREE.Vector3();
+const sineIO = gsap.parseEase(CONFIG.ease);
+const tmpC = new THREE.Color(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const lead = document.getElementById("lead"), dot = document.getElementById("dot"), label = document.getElementById("label");
+const labelB = label.querySelector("b"), labelSpan = label.querySelector("span"), labelI = label.querySelector("i");
 const bar = document.querySelector("#bar i"), word = document.getElementById("word");
 let W = 1, H = 1, portrait = false;
 
@@ -457,91 +489,129 @@ function carScreenBox(explode) {
   return { l: Math.min(...pts.map(p => p.x)), r: Math.max(...pts.map(p => p.x)), t: Math.min(...pts.map(p => p.y)), b: Math.max(...pts.map(p => p.y)) };
 }
 
-function setTransparent(m, v) { if (m.transparent !== v) { m.transparent = v; m.needsUpdate = true; } }   // shader keeps no stale state
-const INFO = { t: 0, section: 0, highlighted: [], label: null };
-function update() {
+// The view = one transition from section p to section q, e seconds into D (or settled: e = 0 / e = D).
+// Adjacent steps read it from the master timeline (backward steps mirror the content timing, so the old card always
+// leaves first and the new one always arrives last); multi-section dot jumps use JUMP and glide straight there.
+let JUMP = null, backward = false;
+const P = { ...POSES[0] };
+function viewNow() {
+  if (JUMP) return { p: JUMP.p, q: JUMP.q, e: JUMP.e, D: JUMP.D, prog: JUMP.e / JUMP.D };
   const t = tl.time();
-  const sec = clamp(Math.round(t), 0, T_END);
+  let a = 0; while (a < T_END - 1 && t >= T0[a + 1]) a++;
+  const D = T0[a + 1] - T0[a], e = clamp(t - T0[a], 0, D);
+  return backward ? { p: a + 1, q: a, e: D - e, D, prog: t / T_TOTAL } : { p: a, q: a + 1, e, D, prog: t / T_TOTAL };
+}
+function jumpPose(v) {                                               // direct glide between two poses (yaw: shortest way round)
+  const A = POSES[v.p], B = POSES[v.q];
+  const k = sineIO(clamp((v.e - CONFIG.moveStart) / (v.D - CONFIG.moveStart - CONFIG.moveEndGap)));
+  for (const key in A) P[key] = A[key] + (B[key] - A[key]) * k;
+  const dy = B.yaw - A.yaw; P.yaw = A.yaw + (dy - 360 * Math.round(dy / 360)) * k;
+  return P;
+}
+
+const INFO = { t: 0, section: 0, highlighted: [], label: null };
+const setStyle = (el, k, v) => { const c = el._sc || (el._sc = {}); if (c[k] !== v) { c[k] = v; el.style[k] = v; } };   // unchanged styles: no write, no style recalc
+let labelFor = -1, warm = 0;
+const LSIZE = [];                                                     // label box size per section, measured up front (no layout mid-step)
+function measureLabels() {
+  for (let i = 0; i < N; i++) if (SECTIONS[i].part) {
+    labelB.textContent = SECTIONS[i].name; labelSpan.textContent = SECTIONS[i].line;
+    LSIZE[i] = [label.offsetWidth, label.offsetHeight];
+  }
+  labelFor = -1;
+}
+function update() {
+  const v = viewNow(), C = CONFIG;
+  const pose = JUMP ? jumpPose(v) : S;
+  // ---------------------------------------------------------------- choreography weights
+  const outK = 1 - smooth(clamp(v.e / C.out));                                   // old card + label leave
+  const cardIn = smooth(clamp((v.e - (v.D - C.cardIn)) / C.cardIn));             // new card arrives last
+  const lineIn = smooth(clamp((v.e - (v.D - C.labelIn)) / C.labelIn));           // new label line draws in
+  const m = clamp((v.e - C.moveStart) / (v.D - C.moveStart - C.moveEndGap));     // move window 0..1
+  const hOut = 1 - smooth(clamp(m / 0.55)), hIn = smooth(clamp((m - 0.45) / 0.55));
   // ---------------------------------------------------------------- car pose + camera
-  turntable.rotation.y = THREE.MathUtils.degToRad(S.yaw);
-  turntable.updateMatrixWorld(true);
-  for (const L of LIDS) L.o.quaternion.copy(L.q0).multiply(tmpQ.setFromAxisAngle(xAxis, THREE.MathUtils.degToRad(L.deg * (L.o.name === "frunk_lid" ? S.frunk : S.lift))));
-  for (const [o, r] of rest) o.position.copy(r.pos).addScaledVector(r.ex, S.explode);
-  const tw = V.set(S.tx, S.ty, S.tz).applyAxisAngle(new THREE.Vector3(0, 1, 0), turntable.rotation.y);
+  turntable.rotation.y = THREE.MathUtils.degToRad(pose.yaw);
+  for (const L of LIDS) L.o.quaternion.copy(L.q0).multiply(tmpQ.setFromAxisAngle(xAxis, THREE.MathUtils.degToRad(L.deg * (L.o.name === "frunk_lid" ? pose.frunk : pose.lift))));
+  for (const [o, r] of rest) o.position.copy(r.pos).addScaledVector(r.ex, pose.explode);
+  scene.updateMatrixWorld();                                          // one pass for the whole scene (render skips its own)
+  const tw = V.set(pose.tx, pose.ty, pose.tz).applyAxisAngle(UP, turntable.rotation.y);
   const k = portrait ? clamp(0.78 / camera.aspect, 1, 2.1) : 1;       // portrait: step back so the car fits the width
-  camera.position.set(tw.x, tw.y + S.ch * (portrait ? 1.1 : 1), tw.z + S.dist * k);
+  camera.position.set(tw.x, tw.y + pose.ch * (portrait ? 1.1 : 1), tw.z + pose.dist * k);
   camera.lookAt(tw);
   camera.updateMatrixWorld(true);
-  // ---------------------------------------------------------------- highlight: only the current part
+  // ---------------------------------------------------------------- highlight: the old part hands over to the new one (uniforms only)
   const H_ = {};
-  for (let i = 1; i < N; i++) if (SECTIONS[i].part) { const h = win(t, i, 0.3, 0.46); if (h > 0) H_[SECTIONS[i].part] = Math.max(H_[SECTIONS[i].part] || 0, h); }
-  const x = S.xray;
+  const sp = SECTIONS[v.p], sq = SECTIONS[v.q];
+  if (sp.part) H_[sp.part] = hOut;
+  if (sq.part) H_[sq.part] = Math.max(H_[sq.part] || 0, hIn);
+  const x = pose.xray;
   for (const R of MATS) {
-    const m = R.m;
+    const mt = R.m;
     if (R.cls === "shell") {
-      m.opacity = THREE.MathUtils.lerp(R.o0, 0.2, x);
-      setTransparent(m, R.t0 || x > 0.001);
-      m.depthWrite = x > 0.001 ? false : R.dw0;
-      R.o.renderOrder = x > 0.001 ? 2 : 0;
+      const xr = x > 0.001;
+      mt.opacity = THREE.MathUtils.lerp(R.o0, 0.2, x);
+      mt.depthWrite = xr ? false : R.dw0;
+      R.o.renderOrder = R.t0 ? 3 : xr ? 2.5 : 0;
+      if (R.back) {
+        if (R.xr !== xr) { R.xr = xr; mt.side = xr ? THREE.FrontSide : THREE.DoubleSide; mt.needsUpdate = true; R.back.visible = xr; }   // once per X-ray on/off (both variants pre-built)
+        R.back.material.opacity = mt.opacity; R.back.material.depthWrite = mt.depthWrite;
+      }
       continue;
     }
-    const sec_ = SECTIONS.find(s => s.part === R.part);
     const h = H_[R.part] || 0, dim = R.cls === "internal" ? x * (1 - h) : 0;
-    m.color.copy(R.c0).lerp(GREY, dim);
-    if (h > 0) m.color.lerp(tmpC.set(sec_.color), 0.85 * h);
-    m.opacity = THREE.MathUtils.lerp(R.o0, 0.35, dim);
-    setTransparent(m, R.t0 || dim > 0.001);
-    m.depthWrite = true;
-    R.o.renderOrder = dim > 0.001 ? 1 : 0;
+    mt.color.copy(R.c0).lerp(GREY, dim);
+    if (h > 0) mt.color.lerp(R.hcol, 0.85 * h);
+    mt.opacity = THREE.MathUtils.lerp(R.o0, 0.35, dim);
+    R.o.renderOrder = R.t0 ? 3 : dim > 0.001 ? 1 : 0;
     if (R.e0) {
-      if (h > 0) { m.emissive.set(sec_.color); m.emissiveIntensity = 0.55 * h; }
-      else { m.emissive.copy(R.e0); m.emissiveIntensity = R.ei0; }
+      if (h > 0 && R.hcol) { mt.emissive.copy(R.hcol); mt.emissiveIntensity = 0.55 * h; }
+      else { mt.emissive.copy(R.e0); mt.emissiveIntensity = R.ei0; }
     }
   }
   const hp = H_.charge_port || 0;
   pgCore.material.opacity = 0.9 * hp; pgHalo.material.opacity = hp; portGlow.visible = hp > 0.001;
-  // ---------------------------------------------------------------- captions, hero word, progress bar
+  // ---------------------------------------------------------------- cards (opacity + transform only), hero word, progress bar
   caps.forEach((c, i) => {
-    const o = REDUCED ? win(t, i, 0.38, 0.5) : win(t, i, 0.34, 0.48);
-    c.style.opacity = o.toFixed(3); c.style.visibility = o > 0.002 ? "visible" : "hidden";
-    if (!REDUCED && i > 0) c.style.transform = `translateY(${((1 - o) * 14).toFixed(1)}px)`;
+    let o = i === v.p ? outK : i === v.q ? cardIn : 0;
+    if (warm > 0) o = Math.max(o, 0.01);                             // warm-up: 1 % for a few frames so the GPU rasterises it now
+    setStyle(c, "opacity", o.toFixed(3)); setStyle(c, "visibility", o > 0.002 ? "visible" : "hidden");
+    if (i > 0) setStyle(c, "transform", `translateY(${((1 - o) * C.cardShift).toFixed(1)}px)`);
   });
-  word.style.opacity = (1 - smooth(clamp((t - 0.15) / 0.4))).toFixed(3);
-  bar.style.width = (t / T_END * 100).toFixed(2) + "%";
-  if (REDUCED) {                                                      // cross-fade instead of motion at each pose change
-    const f = Math.min(...POSES.map((_, i) => Math.abs(t - (i - 0.5))));
-    canvas.style.opacity = (0.15 + 0.85 * smooth(clamp(f / 0.12))).toFixed(3);
-  }
-  // ---------------------------------------------------------------- callout label for the current part
-  const s = SECTIONS[sec];
-  const draw = s.part ? (REDUCED ? win(t, sec, 0.3, 0.42) : smooth(clamp((t - (sec - 0.3)) / 0.26))) : 0;
-  const fade = s.part ? win(t, sec, 0.3, 0.42) : 0;
-  const vis = Math.min(draw > 0 ? 1 : 0, fade);
-  INFO.t = +t.toFixed(4); INFO.section = sec;
+  setStyle(word, "opacity", (v.p === 0 ? outK : v.q === 0 ? cardIn : 0).toFixed(3));
+  bar.style.transform = `scaleX(${(JUMP ? (T0[v.p] + (T0[v.q] - T0[v.p]) * v.prog) / T_TOTAL : v.prog).toFixed(4)})`;
+  // ---------------------------------------------------------------- callout label: old line retracts first, new one draws in last
+  let ls = -1, draw = 0;
+  if (sp.part && outK > 0.001) { ls = v.p; draw = outK; }
+  else if (sq.part && lineIn > 0.001) { ls = v.q; draw = lineIn; }
+  const sec = v.e >= v.D - 1e-4 ? v.q : v.p;
+  INFO.t = +tl.time().toFixed(4); INFO.section = sec;
   INFO.highlighted = Object.entries(H_).filter(([, h]) => h > 0.5).map(([n]) => n);
-  if (s.part && vis > 0.001) {
+  if (ls >= 0) {
+    const s = SECTIONS[ls];
+    if (labelFor !== ls) {                                             // text changes once per section, never per frame
+      labelFor = ls; labelB.textContent = s.name; labelSpan.textContent = s.line; labelI.style.background = s.color;
+    }
+    const [LW, LH] = LSIZE[ls];
     const a = project(anchorOf(s.part).getWorldPosition(V));
-    const box = carScreenBox(S.explode);
-    label.querySelector("b").textContent = s.name; label.querySelector("span").textContent = s.line;
-    label.querySelector("i").style.background = s.color;
-    const lw = label.offsetWidth, lh = label.offsetHeight, m = portrait ? 10 : 16;
+    const box = carScreenBox(pose.explode);
+    const lw = LW, lh = LH, mg = portrait ? 10 : 16;
     let lx, ly;
     const right = a.x >= (box.l + box.r) / 2;                          // label goes to the side the part is on, outside the car
-    if (!portrait && (right ? box.r + 40 + lw < W - m : box.l - 40 - lw > m)) {
+    if (!portrait && (right ? box.r + 40 + lw < W - mg : box.l - 40 - lw > mg)) {
       lx = right ? box.r + 40 : box.l - 40 - lw;
-      ly = clamp(a.y - lh / 2 - H * 0.08, m, H - lh - m);
+      ly = clamp(a.y - lh / 2 - H * 0.08, mg, H - lh - mg);
     } else {                                                           // no room at the sides: above the car
-      lx = clamp(a.x + (right ? -lw + 30 : -30), m, W - lw - m);
-      ly = clamp(box.t - lh - 26, m, H - lh - m);
-      if (ly + lh > a.y - 12) ly = clamp(box.b + 20, m, H - lh - m);
+      lx = clamp(a.x + (right ? -lw + 30 : -30), mg, W - lw - mg);
+      ly = clamp(box.t - lh - 26, mg, H - lh - mg);
+      if (ly + lh > a.y - 12) ly = clamp(box.b + 20, mg, H - lh - mg);
     }
     const ex = (lx + lw / 2 < a.x) ? lx + lw : lx, ey = clamp(a.y, ly + 8, ly + lh - 8);
     const tx_ = a.x + (ex - a.x) * draw, ty_ = a.y + (ey - a.y) * draw;
     lead.setAttribute("x1", a.x.toFixed(1)); lead.setAttribute("y1", a.y.toFixed(1));
     lead.setAttribute("x2", tx_.toFixed(1)); lead.setAttribute("y2", ty_.toFixed(1));
     dot.setAttribute("cx", a.x.toFixed(1)); dot.setAttribute("cy", a.y.toFixed(1)); dot.setAttribute("fill", s.color);
-    lead.style.opacity = dot.style.opacity = fade.toFixed(3);
-    const lo = clamp((draw - 0.75) / 0.25) * fade;
+    lead.style.opacity = dot.style.opacity = clamp(draw * 4).toFixed(3);
+    const lo = smooth(clamp((draw - 0.5) / 0.5));
     label.style.opacity = lo.toFixed(3);
     label.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
     INFO.label = { part: s.part, text: s.name, opacity: +lo.toFixed(3), rect: [lx, ly, lw, lh].map(v => Math.round(v)), anchor: [Math.round(a.x), Math.round(a.y)] };
@@ -551,29 +621,42 @@ function update() {
   }
 }
 
-// ===================================================================== resize + render (only when something changed)
+// ===================================================================== resize + render (only when something changed, never while hidden)
 function resize() {
   W = canvas.clientWidth; H = canvas.clientHeight; portrait = W / H < 1;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, SMALL_SCREEN ? CONFIG.dprMobile : CONFIG.dpr));
   renderer.setSize(W, H, false);
   camera.aspect = W / H; camera.fov = portrait ? 34 : 28;
   if (portrait) camera.setViewOffset(W, H, 0, H * 0.06, W, H); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
-  dirty = true;
+  measureLabels(); dirty = true;
 }
 window.addEventListener("resize", () => { resize(); });               // the timeline time is untouched: same section
 resize();
+// compile every shader up front (charge-port glow included), then draw each section's settled frame once before the
+// first paint, so the GPU driver has built every shader / state variant before any transition runs
+portGlow.visible = true; renderer.compile(scene, camera); portGlow.visible = false;
+for (let i = 0; i < N; i++) { tl.time(T0[i]); update(); if (SECTIONS[i].part === "charge_port") portGlow.visible = true; renderer.render(scene, camera); }
+tl.time(0); dirty = true;
+let hidden = document.hidden;
+const PERF = { frames: 0, update: 0, render: 0, max: 0 };                     // cumulative CPU ms (read by the perf test)
+document.addEventListener("visibilitychange", () => { hidden = document.hidden; if (!hidden) dirty = true; });
 gsap.ticker.add(() => {
-  if (!dirty) return;
+  if (warm > 0 && !hidden) { warm--; dirty = true; }
+  if (!dirty || hidden) return;
   dirty = false;
-  update();
-  renderer.render(scene, camera);
+  const t0 = performance.now(); update();
+  const t1 = performance.now(); renderer.render(scene, camera);
+  const t2 = performance.now(); PERF.frames++; PERF.update += t1 - t0; PERF.render += t2 - t1; PERF.max = Math.max(PERF.max, t2 - t0);
 });
-document.fonts && document.fonts.ready.then(() => { dirty = true; });
+// once fonts are in: measure labels and pre-rasterise every card layer (else its first fade-in stalls the GPU ~150 ms)
+const ready_ = () => { measureLabels(); warm = 6; dirty = true; };
+document.fonts ? document.fonts.ready.then(ready_) : ready_();
 
 // ===================================================================== step navigation: one gesture = one section
 const HASH = ["start", "frunk", "battery", "front-motor", "rear-motor", "charge-port", "boot", "skateboard", "finale"];
 const DOT_NAMES = ["Start", "Frunk", "Battery pack", "Front motor", "Rear motor", "Charge port", "Boot", "Skateboard", "Finale"];
-let cur = 0, busy = false, stepTween = null;
+let cur = 0, busy = false, stepTween = null, unlock = null;
 const dotsUl = document.querySelector("#dots .dl"), stage = document.getElementById("stage");
 const dots = DOT_NAMES.map((n, i) => {
   const li = document.createElement("li"), b = document.createElement("button");
@@ -583,14 +666,18 @@ const dots = DOT_NAMES.map((n, i) => {
 const prevBtn = document.getElementById("prev"), nextBtn = document.getElementById("next");
 prevBtn.addEventListener("click", () => go(cur - 1)); nextBtn.addEventListener("click", () => go(cur + 1));
 const announce = document.getElementById("announce"), hint = document.getElementById("hint");
-function settled(i, fromNav) {                                      // arrived on section i
-  cur = i; busy = false; stepTween = null;
+function settled(i, cooldown) {                                     // arrived on section i
+  cur = i; stepTween = null; JUMP = null;
+  if (unlock) unlock.kill();
+  if (cooldown) unlock = gsap.delayedCall(cooldown, () => { busy = false; unlock = null; });   // inertia can't queue a 2nd step
+  else busy = false;
   dots.forEach((d, k) => { if (k === i) d.setAttribute("aria-current", "step"); else d.removeAttribute("aria-current"); });
   prevBtn.disabled = i === 0; nextBtn.disabled = i === T_END;
   document.body.classList.toggle("finale", i === T_END);
   announce.textContent = SECTIONS[i].h;
   history.replaceState(null, "", "#" + HASH[i]);
-  window.dispatchEvent(new CustomEvent("ev:section", { detail: { i } }));
+  // badges / toast run after the final frame is painted, never inside the animation frame
+  setTimeout(() => window.dispatchEvent(new CustomEvent("ev:section", { detail: { i } })), 0);
   dirty = true;
 }
 function go(target) {
@@ -599,21 +686,31 @@ function go(target) {
   busy = true;
   hint.classList.add("gone");
   document.body.classList.remove("finale");                         // footer fades out as the finale is left
-  const from = cur, dist = Math.abs(target - from);
-  if (REDUCED) {                                                    // quick cross-fade straight to the settled frame
-    stepTween = gsap.timeline({ onComplete: () => settled(target) })
-      .to(stage, { opacity: 0, duration: 0.15, ease: "none" })
-      .add(() => { tl.time(target); dirty = true; })
-      .to(stage, { opacity: 1, duration: 0.15, ease: "none" });
+  const from = cur, dist = Math.abs(target - from), C = CONFIG;
+  if (REDUCED) {                                                    // calm cross-fade straight to the settled frame, no motion
+    stepTween = gsap.timeline({ onComplete: () => settled(target, C.cooldown) })
+      .to(stage, { opacity: 0, duration: C.reducedFade / 2, ease: "sine.inOut" })
+      .add(() => { backward = false; tl.time(T0[target]); dirty = true; })
+      .to(stage, { opacity: 1, duration: C.reducedFade / 2, ease: "sine.inOut" });
     return true;
   }
-  const duration = Math.min(2.2, 1.4 + 0.15 * (dist - 1));
-  stepTween = tl.tweenFromTo("s" + from, "s" + target, { duration, ease: "power2.inOut", onComplete: () => settled(target) });
+  if (dist === 1) {                                                 // one tween on the master timeline, nothing else drives it
+    backward = target < from;
+    stepTween = tl.tweenTo("s" + target, { duration: CONFIG.steps[Math.min(from, target)] / C.speed, ease: "none",
+                                           onComplete: () => settled(target, C.cooldown) });
+    return true;
+  }
+  // dot jump over several sections: one direct glide (no stop at every section on the way), max 4 s
+  let big = 0; for (let k = Math.min(from, target); k < Math.max(from, target); k++) big = Math.max(big, C.steps[k]);
+  const D = Math.min(C.jumpMax, Math.max(big, C.base + C.jumpPerSection * (dist - 1)));
+  JUMP = { p: from, q: target, e: 0, D };
+  stepTween = gsap.to(JUMP, { e: D, duration: D / C.speed, ease: "none", onUpdate: () => { dirty = true; },
+                              onComplete: () => { backward = false; tl.time(T0[target]); settled(target, C.cooldown); } });
   return true;
 }
 function jump(i) {                                                  // no animation (deep links, tests)
   if (stepTween) stepTween.kill();
-  tl.time(i); settled(i); if (i > 0) hint.classList.add("gone");
+  JUMP = null; backward = false; tl.time(T0[i]); settled(i, 0); if (i > 0) hint.classList.add("gone");
 }
 
 // input: wheel (inertia-safe), touch swipe, keys; never from inside the name field
@@ -649,7 +746,7 @@ window.addEventListener("hashchange", () => { const i = HASH.indexOf(location.ha
 // test hooks (read-only state + direct section jump)
 window.EV = {
   ready: true, info: () => JSON.parse(JSON.stringify(INFO)), tl, car, META,
-  current: () => cur, busy: () => busy, go, scrollToSection: jump,
+  current: () => cur, busy: () => busy, go, scrollToSection: jump, perf: () => { const r = { ...PERF, calls: renderer.info.render.calls, programs: renderer.info.programs.length }; PERF.max = 0; return r; },
 };
 </script>
 <script>
