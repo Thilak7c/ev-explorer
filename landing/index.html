@@ -12,10 +12,10 @@
   :root { --bg: #F5F5F3; --ink: #1A1A1A; --muted: #6B6B68; --card: #FFFFFF; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, -apple-system, sans-serif; }
-  html.lenis, html.lenis body { height: auto; }
-  .lenis.lenis-smooth { scroll-behavior: auto !important; }
-  #scroll { position: relative; height: 900vh; }               /* 9 sections, ~100vh each */
-  #stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body.nogl, html:has(body.nogl) { height: auto; overflow: auto; }
+  #scroll { position: relative; height: 100vh; height: 100dvh; }       /* one screen: sections are steps of the timeline */
+  #stage { position: fixed; inset: 0; height: 100vh; height: 100dvh; overflow: hidden; touch-action: none; }
   #word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
           font-weight: 800; font-size: 20vw; letter-spacing: -0.045em; color: #E6E6E3; user-select: none; }
   #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -107,7 +107,25 @@
   #confetti i { position: absolute; width: 10px; height: 14px; border-radius: 2px; animation: confetti 1.5s cubic-bezier(.2,.6,.4,1) forwards; }
   @keyframes confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; }
                         100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
-  .sentinel { position: absolute; left: 0; width: 1px; height: 100vh; pointer-events: none; visibility: hidden; }
+  /* ---- step navigation: dots, arrows, hint, finale footer */
+  #dots { position: fixed; right: 6px; top: 50%; transform: translateY(-50%); z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #dots .dl { display: flex; flex-direction: column; gap: 10px; list-style: none; margin: 0; padding: 0; }
+  #dots .dot { width: 13px; height: 13px; padding: 0; border-radius: 50%; border: 2px solid #1A1A1A; background: transparent; cursor: pointer; }
+  #dots .dot[aria-current="step"] { background: #1A1A1A; }
+  #dots .arrow { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 3px 12px rgba(0,0,0,0.12);
+                 font: 600 15px/1 Inter, sans-serif; color: #1A1A1A; cursor: pointer; }
+  #dots .arrow:disabled { opacity: 0.35; cursor: default; }
+  #dots button:focus-visible { outline: 3px solid #1A1A1A; outline-offset: 3px; }
+  #hint { position: absolute; left: 50%; bottom: 9vh; transform: translateX(-50%); pointer-events: none; font: 600 16px/1 Fredoka, Inter, sans-serif;
+          color: #5E5E5A; background: #fff; padding: 9px 16px 10px; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+          transition: opacity 0.4s; animation: nudge 1.6s ease-in-out infinite; }
+  #hint.gone { opacity: 0; }
+  @keyframes nudge { 0%, 100% { margin-bottom: 0; } 50% { margin-bottom: -8px; } }
+  footer { position: fixed; left: 6vw; bottom: 1.6vh; z-index: 12; padding: 0; opacity: 0; visibility: hidden; transition: opacity 0.5s, visibility 0.5s; }
+  body.finale footer { opacity: 1; visibility: visible; }
+  body.finale #bar { opacity: 0; }
+  body.nogl footer { position: static; opacity: 1; visibility: visible; padding: 28px 6vw 40px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   #label { position: absolute; left: 0; top: 0; padding: 10px 14px 11px; background: var(--card); border-radius: 14px;
            box-shadow: 0 6px 22px rgba(0,0,0,0.10); pointer-events: none; opacity: 0; white-space: nowrap; will-change: transform; }
@@ -121,14 +139,14 @@
   #fallback h2 { font-weight: 800; font-size: 30px; letter-spacing: -0.03em; margin: 1.6em 0 0.2em; line-height: 1.05; }
   #fallback p { font-weight: 800; color: var(--muted); margin: 0; }
   #fallback .note { font-weight: 500; font-size: 14px; margin-bottom: 2em; }
-  footer { padding: 28px 6vw 40px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  footer { font-size: 13px; line-height: 1.6; color: var(--muted); }
   footer p { margin: 0; }
   body.nogl #scroll { display: none; }
   body.nogl #fallback { display: block; }
   @media (max-aspect-ratio: 1/1) {
     #hero { padding: 7vh 6vw 0; }
     #word { font-size: 25vw; align-items: flex-start; padding-top: 34vh; }
-    .cap { left: 3vw; right: 3vw; width: auto; top: auto; bottom: 66px; display: block; }
+    .cap { left: 3vw; right: 3vw; width: auto; top: auto; bottom: 88px; display: block; }
     .cap.left, .cap.right { left: 3vw; right: 3vw; }
     .card { padding: 16px 16px 15px; }
     .card .icon { width: 34px; height: 34px; font-size: 18px; }
@@ -139,7 +157,7 @@
     .try { margin-top: 10px; gap: 10px; }
     .btn { font-size: 15px; padding: 10px 16px 11px; }
     .bubble p, #hero .bubble p { font-size: 16px; }
-    .hero-bubble { left: 4vw; right: 4vw; bottom: 82px; }
+    .hero-bubble { left: 4vw; right: 4vw; bottom: 100px; }
     .zip { width: 36px; height: 43px; }
     .finale .bubble { margin-top: 8px; }
     .wall { margin-top: 8px; gap: 6px; } .wall .slot { width: 36px; height: 36px; font-size: 18px; }
@@ -147,10 +165,15 @@
     #tray { top: auto; bottom: 0; left: 0; right: 0; border-radius: 18px 18px 0 0; justify-content: center; padding: 10px 10px 12px; }
     #tray .t { display: none; }
     .slots { gap: 5px; } #tray .slot { width: 32px; height: 32px; font-size: 16px; }
-    #toast { top: auto; bottom: 70px; right: auto; left: 50%; transform: translate(-50%, 8px); }
+    #toast { top: auto; bottom: 92px; right: auto; left: 50%; transform: translate(-50%, 8px); }
     #toast.show { transform: translate(-50%, 0); }
     #bar { top: 0; bottom: auto; left: 0; right: 0; }
-    footer { padding-bottom: 80px; }
+    #dots { right: auto; left: 50%; top: auto; bottom: 62px; transform: translateX(-50%); flex-direction: row; gap: 8px; }
+    #dots .dl { flex-direction: row; gap: 8px; }
+    #dots .dot { width: 11px; height: 11px; }
+    #dots .arrow { display: none; }
+    #hint { bottom: auto; top: 58vh; }
+    footer { left: 4vw; right: 4vw; top: 10px; bottom: auto; font-size: 11px; line-height: 1.45; }
     #label { padding: 6px 10px 7px; border-radius: 10px; }
     #label b { font-size: 13px; }
     #label span { font-size: 11px; }
@@ -158,13 +181,12 @@
     #label b, #label span { padding-left: 12px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .slot.pop, .slot.pop::after, .plugset .led, #confetti i { animation: none !important; }
+    .slot.pop, .slot.pop::after, .plugset .led, #confetti i, #hint { animation: none !important; }
     .meter.go i, .plugset .plug, #toast { transition: none !important; }
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/Observer.min.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -184,6 +206,8 @@
 </svg>
 <aside id="tray" aria-label="Explorer badges"><span class="t">Badges</span><ul class="slots" id="trayslots"></ul><span id="count" aria-live="polite">0/7</span></aside>
 <div id="toast" role="status" aria-live="polite"><svg class="zip" aria-hidden="true" focusable="false"><use href="#zip"/></svg><span>Badge unlocked!</span></div>
+<nav id="dots" aria-label="Sections"><button class="arrow" type="button" id="prev" aria-label="Previous section">↑</button><ul class="dl"></ul><button class="arrow" type="button" id="next" aria-label="Next section">↓</button></nav>
+<div id="announce" class="sr" role="status" aria-live="polite"></div>
 <main>
 <section id="scroll" aria-label="How an electric car works">
   <div id="stage">
@@ -263,6 +287,7 @@
     </div>
     </div>
     <div id="bar"><i></i></div>
+    <div id="hint" aria-hidden="true">Scroll or swipe ↓</div>
   </div>
 </section>
 <section id="fallback"></section>
@@ -315,8 +340,8 @@ const THREE = await import("three");
 const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
 const { DRACOLoader } = await import("three/addons/loaders/DRACOLoader.js");
 const { RoomEnvironment } = await import("three/addons/environments/RoomEnvironment.js");
-const { gsap, ScrollTrigger, Lenis } = window;
-gsap.registerPlugin(ScrollTrigger);
+const { gsap, Observer } = window;
+gsap.registerPlugin(Observer);
 const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ===================================================================== renderer, light, contact shadow
@@ -397,26 +422,18 @@ const xAxis = new THREE.Vector3(1, 0, 0), tmpQ = new THREE.Quaternion();
 const LIDS = ["frunk_lid", "liftgate"].map(n => ({ o: node(n), q0: node(n).quaternion.clone(), deg: META.parts[n].hinge.open_deg }));
 const anchorOf = n => node("anchor_" + n) || node(n);
 
-// ===================================================================== master timeline (scroll-scrubbed, nothing autoplays)
+// ===================================================================== master timeline (stepped between section labels, nothing autoplays)
 const S = { ...POSES[0] };
 const tl = gsap.timeline({ paused: true, defaults: { ease: REDUCED ? "none" : "power2.inOut" } });
 for (let i = 1; i < N; i++) {
   const dur = REDUCED ? 0.001 : 0.5;
   tl.to(S, { ...POSES[i], duration: dur }, REDUCED ? i - 0.5 : i - 0.62);
 }
-tl.set({}, {}, T_END);                                                // timeline length = 8 units = 8 x 100vh of scroll
+tl.set({}, {}, T_END);                                                // timeline length = 8 units, one per section
+for (let i = 0; i < N; i++) tl.addLabel("s" + i, i);                 // settled frame of every section
+gsap.ticker.lagSmoothing(0);                                          // steps take real time even when frames are slow
 let dirty = true;
 tl.eventCallback("onUpdate", () => { dirty = true; });
-ScrollTrigger.create({ trigger: "#scroll", start: "top top", end: "bottom bottom", scrub: true, animation: tl,
-                       onRefresh: () => { dirty = true; } });
-
-let lenis = null;
-if (!REDUCED && Lenis) {
-  lenis = new Lenis({ lerp: 0.12 });
-  lenis.on("scroll", ScrollTrigger.update);
-  gsap.ticker.add(t => lenis.raf(t * 1000));
-  gsap.ticker.lagSmoothing(0);
-}
 
 // ===================================================================== per-frame state from the timeline time
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -543,7 +560,7 @@ function resize() {
   camera.updateProjectionMatrix();
   dirty = true;
 }
-window.addEventListener("resize", () => { resize(); ScrollTrigger.refresh(); });
+window.addEventListener("resize", () => { resize(); });               // the timeline time is untouched: same section
 resize();
 gsap.ticker.add(() => {
   if (!dirty) return;
@@ -553,11 +570,86 @@ gsap.ticker.add(() => {
 });
 document.fonts && document.fonts.ready.then(() => { dirty = true; });
 
-// test hooks (read-only state + jump to a scroll position)
+// ===================================================================== step navigation: one gesture = one section
+const HASH = ["start", "frunk", "battery", "front-motor", "rear-motor", "charge-port", "boot", "skateboard", "finale"];
+const DOT_NAMES = ["Start", "Frunk", "Battery pack", "Front motor", "Rear motor", "Charge port", "Boot", "Skateboard", "Finale"];
+let cur = 0, busy = false, stepTween = null;
+const dotsUl = document.querySelector("#dots .dl"), stage = document.getElementById("stage");
+const dots = DOT_NAMES.map((n, i) => {
+  const li = document.createElement("li"), b = document.createElement("button");
+  b.type = "button"; b.className = "dot"; b.setAttribute("aria-label", `Go to ${n}`); b.title = n;
+  b.addEventListener("click", () => go(i)); li.appendChild(b); dotsUl.appendChild(li); return b;
+});
+const prevBtn = document.getElementById("prev"), nextBtn = document.getElementById("next");
+prevBtn.addEventListener("click", () => go(cur - 1)); nextBtn.addEventListener("click", () => go(cur + 1));
+const announce = document.getElementById("announce"), hint = document.getElementById("hint");
+function settled(i, fromNav) {                                      // arrived on section i
+  cur = i; busy = false; stepTween = null;
+  dots.forEach((d, k) => { if (k === i) d.setAttribute("aria-current", "step"); else d.removeAttribute("aria-current"); });
+  prevBtn.disabled = i === 0; nextBtn.disabled = i === T_END;
+  document.body.classList.toggle("finale", i === T_END);
+  announce.textContent = SECTIONS[i].h;
+  history.replaceState(null, "", "#" + HASH[i]);
+  window.dispatchEvent(new CustomEvent("ev:section", { detail: { i } }));
+  dirty = true;
+}
+function go(target) {
+  target = Math.max(0, Math.min(T_END, target));
+  if (busy || target === cur) return false;
+  busy = true;
+  hint.classList.add("gone");
+  document.body.classList.remove("finale");                         // footer fades out as the finale is left
+  const from = cur, dist = Math.abs(target - from);
+  if (REDUCED) {                                                    // quick cross-fade straight to the settled frame
+    stepTween = gsap.timeline({ onComplete: () => settled(target) })
+      .to(stage, { opacity: 0, duration: 0.15, ease: "none" })
+      .add(() => { tl.time(target); dirty = true; })
+      .to(stage, { opacity: 1, duration: 0.15, ease: "none" });
+    return true;
+  }
+  const duration = Math.min(2.2, 1.4 + 0.15 * (dist - 1));
+  stepTween = tl.tweenFromTo("s" + from, "s" + target, { duration, ease: "power2.inOut", onComplete: () => settled(target) });
+  return true;
+}
+function jump(i) {                                                  // no animation (deep links, tests)
+  if (stepTween) stepTween.kill();
+  tl.time(i); settled(i); if (i > 0) hint.classList.add("gone");
+}
+
+// input: wheel (inertia-safe), touch swipe, keys; never from inside the name field
+const typing = t => t && (t.closest && t.closest("input, textarea, select, [contenteditable='true']"));
+let lastWheel = -1e9, wheelFresh = true, touchFresh = false;
+window.addEventListener("wheel", e => {                              // a new wheel gesture needs a 220 ms pause first (event time,
+  const t = e.timeStamp; if (t - lastWheel > 220) wheelFresh = true; lastWheel = t;   // so trackpad inertia stays ONE gesture)
+}, { capture: true, passive: true });
+const step = (dir, kind) => {
+  if (busy) return;
+  if (kind === "wheel") { if (!wheelFresh) return; wheelFresh = false; }
+  if (kind === "touch") { if (!touchFresh) return; touchFresh = false; }   // one swipe = one step
+  go(cur + dir);
+};
+Observer.create({ target: window, type: "wheel", wheelSpeed: -1, tolerance: 10, preventDefault: true, ignore: "input, textarea, select",
+                  onUp: () => step(1, "wheel"), onDown: () => step(-1, "wheel") });
+Observer.create({ target: stage, type: "touch", tolerance: 40, preventDefault: true, ignore: "input, textarea, select, button",
+                  onPress: () => { touchFresh = true; }, onUp: () => step(1, "touch"), onDown: () => step(-1, "touch") });
+window.addEventListener("keydown", e => {
+  if (typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+  const onButton = e.target && e.target.tagName === "BUTTON";
+  let d = null;
+  if (e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey && !onButton)) d = 1;
+  else if (e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey && !onButton)) d = -1;
+  else if (e.key === "Home") { e.preventDefault(); go(0); return; }
+  else if (e.key === "End") { e.preventDefault(); go(T_END); return; }
+  if (d !== null) { e.preventDefault(); if (!e.repeat) step(d, "key"); }
+});
+window.addEventListener("hashchange", () => { const i = HASH.indexOf(location.hash.slice(1)); if (i >= 0 && i !== cur) go(i); });
+// deep link: open that section directly
+{ const i = HASH.indexOf(location.hash.slice(1)); jump(i > 0 ? i : 0); }
+
+// test hooks (read-only state + direct section jump)
 window.EV = {
   ready: true, info: () => JSON.parse(JSON.stringify(INFO)), tl, car, META,
-  scrollToSection: (i) => { const y = i * window.innerHeight; if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); ScrollTrigger.update(); },
-  scrollToProgress: (p) => { const y = p * (document.getElementById("scroll").offsetHeight - window.innerHeight); if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); ScrollTrigger.update(); },
+  current: () => cur, busy: () => busy, go, scrollToSection: jump,
 };
 </script>
 <script>
@@ -600,15 +692,8 @@ window.EV = {
     toastTimer = setTimeout(() => toast.classList.remove("show"), 1500);
   }
   paint();
-  // one invisible 100vh marker per section inside the scroll area: >= 50 % in view = that section's card is showing
-  const scroller = document.getElementById("scroll");
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting && e.intersectionRatio >= 0.5) { const s = +e.target.dataset.s; if (s >= 1 && s <= 7) earn(s); }
-  }), { threshold: [0.5] });
-  for (let i = 0; i < 9; i++) {
-    const d = document.createElement("div"); d.className = "sentinel"; d.dataset.s = i; d.style.top = `${i * 100}vh`;
-    scroller.appendChild(d); io.observe(d);
-  }
+  // a badge unlocks when its section becomes the current one
+  window.addEventListener("ev:section", e => { const s = e.detail.i; if (s >= 1 && s <= 7) earn(s); });
   // Try it: charge the battery
   document.querySelectorAll('[data-try="charge"]').forEach(btn => btn.addEventListener("click", () => {
     const box = btn.parentElement, m = box.querySelector(".meter"), st = box.querySelector(".status");
