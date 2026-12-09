@@ -101,7 +101,7 @@ const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
 // ------------------------------------------------------------------ model
 const draco = new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
 const loader = new GLTFLoader().setDRACOLoader(draco);
-const [gltf, META] = await Promise.all([loader.loadAsync("assets/ev_car.draco.glb"), fetch("assets/ev_car.parts.json").then(r => r.json())]);
+const [gltf, META] = await Promise.all([loader.loadAsync("assets/ev_car.glb"), fetch("assets/ev_car.parts.json").then(r => r.json())]);
 const car = gltf.scene;
 const turntable = new THREE.Group(); turntable.add(car); scene.add(turntable);
 blob.parent = null; turntable.add(blob);                                    // blob turns with the car

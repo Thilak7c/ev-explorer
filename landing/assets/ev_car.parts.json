@@ -11,24 +11,24 @@
  },
  "bbox": {
   "min": [
-   -0.931,
+   -0.896,
    0.0,
    -2.0
   ],
   "max": [
-   0.931,
-   1.2,
+   0.896,
+   1.355,
    2.0
   ],
   "size": [
-   1.863,
-   1.2,
+   1.793,
+   1.355,
    4.0
   ]
  },
  "files": {
   "glb": "ev_car.glb",
-  "draco": "ev_car.draco.glb"
+  "compression": "draco"
  },
  "systems": {
   "_note": "system colours (Stage 2.2): every new part has its own material mat_<part> tinted from these, satin",
@@ -67,7 +67,7 @@
  },
  "xray": {
   "alpha": 0.35,
-  "glass_rest_alpha": 0.85,
+  "glass_rest_alpha": 0.93,
   "highlight": [
    "battery_pack",
    "motor_front",
@@ -104,8 +104,8 @@
    ],
    "anchor": [
     0.0,
-    0.27,
-    0.1285
+    0.2839,
+    0.0647
    ]
   },
   "body_shell": {
@@ -128,12 +128,16 @@
    "materials": [
     "paint",
     "trim_dark",
-    "groove"
+    "trim_gloss",
+    "groove",
+    "reflector_amber",
+    "reflector_red",
+    "intake_mesh"
    ],
    "anchor": [
     0.0,
-    1.2,
-    -0.3
+    1.2065,
+    -0.2638
    ]
   },
   "cabin_floor": {
@@ -158,8 +162,8 @@
    ],
    "anchor": [
     0.0,
-    0.75,
-    -0.3
+    0.8039,
+    -0.2638
    ]
   },
   "caliper_FL": {
@@ -174,9 +178,9 @@
    ],
    "parent": "wheel_FL",
    "origin": [
-    0.7073,
-    0.289,
-    1.3291
+    0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -197,9 +201,9 @@
    ],
    "parent": "wheel_FR",
    "origin": [
-    -0.7069,
-    0.289,
-    1.3291
+    -0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -220,9 +224,9 @@
    ],
    "parent": "wheel_RL",
    "origin": [
-    0.7074,
-    0.289,
-    -1.1081
+    0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -243,9 +247,9 @@
    ],
    "parent": "wheel_RR",
    "origin": [
-    -0.707,
-    0.289,
-    -1.1081
+    -0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -253,6 +257,27 @@
    ],
    "rotate": false,
    "explode_note": "moves with its parent wheel_RR"
+  },
+  "cargo_cover": {
+   "type": "mesh",
+   "system": "cabin",
+   "label": "Cargo cover",
+   "group": "cabin",
+   "explode": [
+    0.0,
+    0.55,
+    0.0
+   ],
+   "parent": null,
+   "origin": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cast_shadow": true,
+   "materials": [
+    "mat_cargo_cover"
+   ]
   },
   "charge_port": {
    "type": "empty",
@@ -266,12 +291,12 @@
    ],
    "parent": "body_shell",
    "origin": [
-    0.6866,
+    0.7965,
     0.732,
     -1.657
    ],
    "anchor": [
-    0.6866,
+    0.7965,
     0.732,
     -1.657
    ]
@@ -309,9 +334,9 @@
    ],
    "parent": "wheel_FL",
    "origin": [
-    0.7073,
-    0.289,
-    1.3291
+    0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -333,9 +358,9 @@
    ],
    "parent": "wheel_FR",
    "origin": [
-    -0.7069,
-    0.289,
-    1.3291
+    -0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -357,9 +382,9 @@
    ],
    "parent": "wheel_RL",
    "origin": [
-    0.7074,
-    0.289,
-    -1.1081
+    0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -381,9 +406,9 @@
    ],
    "parent": "wheel_RR",
    "origin": [
-    -0.707,
-    0.289,
-    -1.1081
+    -0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -448,18 +473,23 @@
    "parent": null,
    "origin": [
     0.0,
-    0.7527,
-    1.1705
+    0.9627,
+    0.8148
    ],
    "cast_shadow": true,
    "materials": [
     "paint",
+    "glass",
+    "trim_gloss",
+    "trim_dark",
+    "trim_dark",
     "trim_dark"
    ],
    "hinge": {
     "axis": "local x",
     "positive_opens": true,
     "test_angle_deg": 55,
+    "open_deg": 55,
     "note": "local X; positive rotation opens"
    }
   },
@@ -486,8 +516,8 @@
    ],
    "anchor": [
     0.0,
-    0.5,
-    1.53
+    0.535,
+    1.4971
    ]
   },
   "glass": {
@@ -618,8 +648,8 @@
    "note": "newer cars only",
    "anchor": [
     0.0,
-    0.66,
-    1.21
+    0.666,
+    0.8548
    ]
   },
   "hv_cable_body": {
@@ -667,9 +697,42 @@
    ],
    "anchor": [
     0.5,
-    0.26,
-    -1.33
+    0.2739,
+    -1.3919
    ]
+  },
+  "liftgate": {
+   "type": "mesh",
+   "system": "body",
+   "label": "Liftgate",
+   "group": "body",
+   "explode": [
+    0.0,
+    0.9,
+    0.0
+   ],
+   "parent": null,
+   "origin": [
+    0.0,
+    1.1762,
+    -1.4083
+   ],
+   "cast_shadow": true,
+   "materials": [
+    "paint",
+    "glass",
+    "trim_gloss",
+    "trim_dark",
+    "trim_dark",
+    "trim_dark"
+   ],
+   "hinge": {
+    "axis": "local x",
+    "positive_opens": true,
+    "test_angle_deg": 75,
+    "open_deg": 75,
+    "note": "local X; positive rotation opens"
+   }
   },
   "lights_front": {
    "type": "mesh",
@@ -689,6 +752,7 @@
    ],
    "cast_shadow": true,
    "materials": [
+    "light_housing",
     "light_front"
    ]
   },
@@ -710,7 +774,8 @@
    ],
    "cast_shadow": true,
    "materials": [
-    "light_rear"
+    "light_rear",
+    "light_rear_inner"
    ]
   },
   "lights_rear_lid": {
@@ -723,7 +788,7 @@
     0.9,
     0.0
    ],
-   "parent": "trunk_lid",
+   "parent": "liftgate",
    "origin": [
     0.0,
     0.0,
@@ -731,7 +796,8 @@
    ],
    "cast_shadow": true,
    "materials": [
-    "light_rear"
+    "light_rear",
+    "light_rear_inner"
    ]
   },
   "mirrors": {
@@ -753,7 +819,8 @@
    "cast_shadow": false,
    "materials": [
     "paint",
-    "trim_dark"
+    "trim_dark",
+    "trim_gloss"
    ]
   },
   "motor_front": {
@@ -778,8 +845,8 @@
    ],
    "anchor": [
     -0.3,
-    0.289,
-    1.3291
+    0.295,
+    1.2633
    ]
   },
   "motor_rear": {
@@ -804,29 +871,8 @@
    ],
    "anchor": [
     -0.31,
-    0.289,
-    -1.1081
-   ]
-  },
-  "parcel_shelf": {
-   "type": "mesh",
-   "system": "cabin",
-   "label": "Parcel shelf",
-   "group": "cabin",
-   "explode": [
-    0.0,
-    0.55,
-    0.0
-   ],
-   "parent": null,
-   "origin": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "cast_shadow": true,
-   "materials": [
-    "mat_parcel_shelf"
+    0.295,
+    -1.1699
    ]
   },
   "rim_FL": {
@@ -841,9 +887,9 @@
    ],
    "parent": "wheel_FL",
    "origin": [
-    0.7073,
-    0.289,
-    1.3291
+    0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -865,9 +911,9 @@
    ],
    "parent": "wheel_FR",
    "origin": [
-    -0.7069,
-    0.289,
-    1.3291
+    -0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -889,9 +935,9 @@
    ],
    "parent": "wheel_RL",
    "origin": [
-    0.7074,
-    0.289,
-    -1.1081
+    0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -913,9 +959,9 @@
    ],
    "parent": "wheel_RR",
    "origin": [
-    -0.707,
-    0.289,
-    -1.1081
+    -0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -1009,9 +1055,9 @@
     "mat_frame"
    ],
    "anchor": [
-    0.555,
-    0.262,
-    0.1
+    0.5484,
+    0.2759,
+    0.0367
    ]
   },
   "steering_wheel": {
@@ -1058,8 +1104,8 @@
    ],
    "anchor": [
     0.0,
-    0.39,
-    -1.59
+    0.4273,
+    -1.6209
    ]
   },
   "sub_trunk_lid": {
@@ -1075,8 +1121,8 @@
    "parent": null,
    "origin": [
     0.0,
-    0.52,
-    -1.35
+    0.526,
+    -1.4119
    ],
    "cast_shadow": true,
    "materials": [
@@ -1086,6 +1132,7 @@
     "axis": "local x",
     "positive_opens": true,
     "test_angle_deg": 40,
+    "open_deg": 40,
     "note": "local X at the front edge; rotate about X to flip up"
    }
   },
@@ -1173,34 +1220,6 @@
     "mat_frame"
    ]
   },
-  "trunk_lid": {
-   "type": "mesh",
-   "system": "body",
-   "label": "Boot lid",
-   "group": "body",
-   "explode": [
-    0.0,
-    0.9,
-    0.0
-   ],
-   "parent": null,
-   "origin": [
-    0.0,
-    0.9401,
-    -1.7028
-   ],
-   "cast_shadow": true,
-   "materials": [
-    "paint",
-    "trim_dark"
-   ],
-   "hinge": {
-    "axis": "local x",
-    "positive_opens": true,
-    "test_angle_deg": 60,
-    "note": "local X; positive rotation opens"
-   }
-  },
   "trunk_tub": {
    "type": "mesh",
    "system": "storage",
@@ -1224,8 +1243,8 @@
    ],
    "anchor": [
     0.0,
-    0.67,
-    -1.2
+    0.676,
+    -1.336
    ]
   },
   "tyre_FL": {
@@ -1240,9 +1259,9 @@
    ],
    "parent": "wheel_FL",
    "origin": [
-    0.7073,
-    0.289,
-    1.3291
+    0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -1264,9 +1283,9 @@
    ],
    "parent": "wheel_FR",
    "origin": [
-    -0.7069,
-    0.289,
-    1.3291
+    -0.6887,
+    0.295,
+    1.2633
    ],
    "cast_shadow": true,
    "materials": [
@@ -1288,9 +1307,9 @@
    ],
    "parent": "wheel_RL",
    "origin": [
-    0.7074,
-    0.289,
-    -1.1081
+    0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -1312,9 +1331,9 @@
    ],
    "parent": "wheel_RR",
    "origin": [
-    -0.707,
-    0.289,
-    -1.1081
+    -0.6887,
+    0.295,
+    -1.1699
    ],
    "cast_shadow": true,
    "materials": [
@@ -1378,9 +1397,9 @@
    ],
    "parent": null,
    "origin": [
-    0.7073,
-    0.289,
-    1.3291
+    0.6887,
+    0.295,
+    1.2633
    ]
   },
   "wheel_FR": {
@@ -1395,9 +1414,9 @@
    ],
    "parent": null,
    "origin": [
-    -0.7069,
-    0.289,
-    1.3291
+    -0.6887,
+    0.295,
+    1.2633
    ]
   },
   "wheel_RL": {
@@ -1412,9 +1431,9 @@
    ],
    "parent": null,
    "origin": [
-    0.7074,
-    0.289,
-    -1.1081
+    0.6887,
+    0.295,
+    -1.1699
    ]
   },
   "wheel_RR": {
@@ -1429,9 +1448,9 @@
    ],
    "parent": null,
    "origin": [
-    -0.707,
-    0.289,
-    -1.1081
+    -0.6887,
+    0.295,
+    -1.1699
    ]
   }
  },
@@ -1441,8 +1460,8 @@
    "label": "Battery pack",
    "position": [
     0.0,
-    0.27,
-    0.1285
+    0.2839,
+    0.0647
    ],
    "parent": "battery_pack"
   },
@@ -1451,8 +1470,8 @@
    "label": "Body shell",
    "position": [
     0.0,
-    1.2,
-    -0.3
+    1.2065,
+    -0.2638
    ],
    "parent": "body_shell"
   },
@@ -1461,8 +1480,8 @@
    "label": "Cabin",
    "position": [
     0.0,
-    0.75,
-    -0.3
+    0.8039,
+    -0.2638
    ],
    "parent": "cabin_floor"
   },
@@ -1470,7 +1489,7 @@
    "of": "charge_port",
    "label": "Charge port",
    "position": [
-    0.6866,
+    0.7965,
     0.732,
     -1.657
    ],
@@ -1481,8 +1500,8 @@
    "label": "Frunk",
    "position": [
     0.0,
-    0.5,
-    1.53
+    0.535,
+    1.4971
    ],
    "parent": "frunk_tub"
   },
@@ -1491,8 +1510,8 @@
    "label": "Heat pump",
    "position": [
     0.0,
-    0.66,
-    1.21
+    0.666,
+    0.8548
    ],
    "parent": "heat_pump"
   },
@@ -1501,8 +1520,8 @@
    "label": "HV charge cable",
    "position": [
     0.5,
-    0.26,
-    -1.33
+    0.2739,
+    -1.3919
    ],
    "parent": "hv_cable_skateboard"
   },
@@ -1511,8 +1530,8 @@
    "label": "Front motor",
    "position": [
     -0.3,
-    0.289,
-    1.3291
+    0.295,
+    1.2633
    ],
    "parent": "motor_front"
   },
@@ -1521,8 +1540,8 @@
    "label": "Rear motor",
    "position": [
     -0.31,
-    0.289,
-    -1.1081
+    0.295,
+    -1.1699
    ],
    "parent": "motor_rear"
   },
@@ -1530,9 +1549,9 @@
    "of": "skateboard_frame",
    "label": "Skateboard frame",
    "position": [
-    0.555,
-    0.262,
-    0.1
+    0.5484,
+    0.2759,
+    0.0367
    ],
    "parent": "skateboard_frame"
   },
@@ -1541,8 +1560,8 @@
    "label": "Sub-trunk",
    "position": [
     0.0,
-    0.39,
-    -1.59
+    0.4273,
+    -1.6209
    ],
    "parent": "sub_trunk"
   },
@@ -1551,8 +1570,8 @@
    "label": "Boot",
    "position": [
     0.0,
-    0.67,
-    -1.2
+    0.676,
+    -1.336
    ],
    "parent": "trunk_tub"
   }

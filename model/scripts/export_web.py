@@ -1,9 +1,8 @@
-"""Stage 2.3: export model/build/ev_car.blend for the website.
+"""Final (2.3, updated for 2.4): export model/build/ev_car.blend for the website.
 
 Run: blender.exe -b --factory-startup --python model/scripts/export_web.py
 Writes:
-  landing/assets/ev_car.glb         uncompressed glTF binary
-  landing/assets/ev_car.draco.glb   Draco-compressed
+  landing/assets/ev_car.glb         Draco-compressed glTF binary (the only model file the website loads)
   landing/assets/ev_car.parts.json  per-part metadata in Three.js coordinates (what the website reads)
 
 Axes: glTF/Three.js +Y up, front of the car = +Z, car-left = +X, car-right = -X; metres (length 4.0, wheels on y = 0).
@@ -53,8 +52,7 @@ base = dict(export_format="GLB", export_yup=True, export_extras=True, export_app
             use_active_scene=True, export_hierarchy_flatten_objs=False, export_gpu_instances=False)
 D = EX["draco"]
 variants = {
-    "ev_car.glb": dict(export_draco_mesh_compression_enable=False),
-    "ev_car.draco.glb": dict(export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=D["level"],
+    "ev_car.glb": dict(export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=D["level"],
                              export_draco_position_quantization=D["position_bits"], export_draco_normal_quantization=D["normal_bits"],
                              export_draco_texcoord_quantization=D["texcoord_bits"], export_draco_color_quantization=D["color_bits"],
                              export_draco_generic_quantization=D["generic_bits"]),
@@ -104,7 +102,7 @@ for o in sorted(OBJ, key=lambda o: o.name):
         ang = o.get("test_angle_deg")
         if o.name == "sub_trunk_lid":
             ang = ST["internals"]["sub_trunk"]["lid_open_deg"]
-        p["hinge"] = dict(axis="local x", positive_opens=True, test_angle_deg=ang, note=str(o["hinge_axis"]))
+        p["hinge"] = dict(axis="local x", positive_opens=True, test_angle_deg=ang, open_deg=ang, note=str(o["hinge_axis"]))
     if o.get("explode_note"):
         p["explode_note"] = str(o["explode_note"])
     if o.get("note"):
@@ -122,7 +120,7 @@ info = dict(
     axes=dict(up="+Y", front="+Z", car_left="+X", car_right="-X", units="metres", ground="y = 0",
               car_to_three="point [x right+, d back, z up] -> (-x, z, 2 - d); offset -> (-x, z, -d)"),
     bbox=BBOX,
-    files=dict(glb="ev_car.glb", draco="ev_car.draco.glb"),
+    files=dict(glb="ev_car.glb", compression="draco"),
     systems={k: v for k, v in SYS.items() if isinstance(v, str)},
     groups=dict(body=dict(explode=car_off_to_t(ST["metadata"]["body"])), cabin=dict(explode=car_off_to_t(ST["metadata"]["cabin"])),
                 skateboard=dict(explode=[0.0, 0.0, 0.0])),

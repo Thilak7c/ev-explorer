@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Explorer — how an electric car works</title>
+<meta name="description" content="Scroll through an electric car: frunk, battery, motors, charge port, storage and the skateboard underneath.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #F5F5F3; --ink: #1A1A1A; --muted: #6B6B68; --card: #FFFFFF; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, -apple-system, sans-serif; }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  #scroll { position: relative; height: 900vh; }               /* 9 sections, ~100vh each */
+  #stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  #word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+          font-weight: 800; font-size: 20vw; letter-spacing: -0.045em; color: #E6E6E3; user-select: none; }
+  #c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #hero { position: absolute; left: 6vw; top: 10vh; pointer-events: none; }
+  #hero h1 { margin: 0; font-weight: 800; font-size: clamp(36px, 5.4vw, 80px); line-height: 1.0; letter-spacing: -0.035em; max-width: 11em; }
+  #hero p { margin: 0.6em 0 0; font-weight: 800; font-size: clamp(17px, 1.6vw, 24px); color: var(--muted); letter-spacing: -0.01em; }
+  .cap { position: absolute; left: 6vw; bottom: 9vh; width: min(30rem, 88vw); padding: 22px 26px 24px; background: var(--card);
+         border-radius: 22px; box-shadow: 0 10px 34px rgba(0,0,0,0.07); opacity: 0; pointer-events: none; }
+  .cap h2 { margin: 0; font-weight: 800; font-size: clamp(26px, 2.7vw, 40px); line-height: 1.04; letter-spacing: -0.03em; }
+  .cap p { margin: 0.45em 0 0; font-weight: 800; font-size: clamp(15px, 1.25vw, 19px); line-height: 1.3; color: var(--muted); letter-spacing: -0.005em; }
+  #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  #label { position: absolute; left: 0; top: 0; padding: 10px 14px 11px; background: var(--card); border-radius: 14px;
+           box-shadow: 0 6px 22px rgba(0,0,0,0.10); pointer-events: none; opacity: 0; white-space: nowrap; will-change: transform; }
+  #label b { display: block; font-weight: 800; font-size: 16px; letter-spacing: -0.01em; }
+  #label span { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  #label i { position: absolute; left: 14px; top: 13px; width: 8px; height: 8px; border-radius: 50%; }
+  #label b, #label span { padding-left: 16px; }
+  #bar { position: absolute; left: 6vw; right: 6vw; bottom: 4vh; height: 2px; background: #DEDEDA; }
+  #bar i { display: block; height: 100%; width: 0; background: var(--ink); }
+  #fallback { display: none; max-width: 40rem; margin: 0 auto; padding: 12vh 6vw 6vh; }
+  #fallback h2 { font-weight: 800; font-size: 30px; letter-spacing: -0.03em; margin: 1.6em 0 0.2em; line-height: 1.05; }
+  #fallback p { font-weight: 800; color: var(--muted); margin: 0; }
+  #fallback .note { font-weight: 500; font-size: 14px; margin-bottom: 2em; }
+  footer { padding: 28px 6vw 40px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  footer p { margin: 0; }
+  body.nogl #scroll { display: none; }
+  body.nogl #fallback { display: block; }
+  @media (max-aspect-ratio: 1/1) {
+    #hero { left: 6vw; right: 6vw; top: 7vh; }
+    #word { font-size: 25vw; align-items: flex-start; padding-top: 34vh; }
+    .cap { left: 4vw; right: 4vw; width: auto; bottom: 7vh; padding: 16px 18px 18px; border-radius: 18px; }
+    #bar { bottom: 3vh; }
+    #label { padding: 6px 10px 7px; border-radius: 10px; }
+    #label b { font-size: 13px; }
+    #label span { font-size: 11px; }
+    #label i { left: 10px; top: 10px; width: 6px; height: 6px; }
+    #label b, #label span { padding-left: 12px; }
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main>
+<section id="scroll" aria-label="How an electric car works">
+  <div id="stage">
+    <div id="word" aria-hidden="true">ELECTRIC</div>
+    <canvas id="c" aria-hidden="true"></canvas>
+    <svg id="lines" aria-hidden="true"><line id="lead" stroke="#1A1A1A" stroke-width="1.5" stroke-linecap="round"/><circle id="dot" r="4" fill="#1A1A1A"/></svg>
+    <div id="label" aria-hidden="true"><i></i><b></b><span></span></div>
+    <div id="hero"><h1>How an electric car works.</h1><p>Scroll to look inside.</p></div>
+    <div id="caps" aria-live="polite"></div>
+    <div id="bar"><i></i></div>
+  </div>
+</section>
+<section id="fallback"></section>
+</main>
+<footer>
+  <p>Not affiliated with or endorsed by Tesla, Inc. · 3D model is illustrative.</p>
+  <p>Sources: Tesla owner's manual (dimensions) · US DOE Alternative Fuels Data Center (how EVs work) · InsideEVs.</p>
+</footer>
+
+<script type="module">
+// ===================================================================== content (one entry per section)
+const SECTIONS = [
+  { h: "How an electric car works.", p: "Scroll to look inside." },
+  { h: "No engine here.", p: "Just storage — the frunk.", part: "frunk_tub", name: "Frunk", line: "Front trunk where an engine would be.", color: "#22A06B" },
+  { h: "The big battery.", p: "A flat pack in the floor powers everything.", part: "battery_pack", name: "Battery pack", line: "Thousands of cells in one flat box.", color: "#2F6BFF", xray: true },
+  { h: "Motor at the front.", p: "Turns the front wheels.", part: "motor_front", name: "Front motor", line: "Electric motor and gearbox in one.", color: "#F59E0B", xray: true },
+  { h: "Motor at the back.", p: "Does most of the driving.", part: "motor_rear", name: "Rear motor", line: "Pushes the car along.", color: "#F59E0B", xray: true },
+  { h: "Plug in here.", p: "Electricity goes in at the back.", part: "charge_port", name: "Charge port", line: "A cable carries power to the battery.", color: "#F97316" },
+  { h: "More storage.", p: "A boot, plus a hidden sub-trunk.", part: "trunk_tub", name: "Boot", line: "The sub-trunk hides under its floor.", color: "#22A06B" },
+  { h: "The skateboard.", p: "Battery in the middle, a motor at each end.", part: "skateboard_frame", name: "Skateboard", line: "Frame, battery, motors and wheels.", color: "#5E6B7A" },
+  { h: "Now you know.", p: "That's how an EV is laid out." },
+];
+// camera / car pose per section: yaw (deg, car turntable), target (car coords: x left+, y up, z front+), camera height above target, distance
+const POSES = [
+  { yaw: -35,  tx: 0,   ty: 0.62, tz: 0,    ch: 1.05, dist: 8.6, frunk: 0, lift: 0, xray: 0, explode: 0 },
+  { yaw: -25,  tx: 0,   ty: 0.55, tz: 1.25, ch: 2.7,  dist: 6.6, frunk: 1, lift: 0, xray: 0, explode: 0 },
+  { yaw: -40,  tx: 0,   ty: 0.35, tz: 0,    ch: 4.4,  dist: 7.0, frunk: 0, lift: 0, xray: 1, explode: 0 },
+  { yaw: -20,  tx: 0,   ty: 0.35, tz: 1.1,  ch: 2.6,  dist: 5.8, frunk: 0, lift: 0, xray: 1, explode: 0 },
+  { yaw: -140, tx: 0,   ty: 0.35, tz: -1.1, ch: 2.6,  dist: 5.8, frunk: 0, lift: 0, xray: 1, explode: 0 },
+  { yaw: -125, tx: 0.3, ty: 0.7,  tz: -1.2, ch: 0.6,  dist: 6.2, frunk: 0, lift: 0, xray: 0, explode: 0 },
+  { yaw: -165, tx: 0,   ty: 0.75, tz: -1.4, ch: 2.3,  dist: 6.6, frunk: 0, lift: 1, xray: 0, explode: 0 },
+  { yaw: -325, tx: 0,   ty: 0.85, tz: 0,    ch: 2.6,  dist: 9.8, frunk: 0, lift: 0, xray: 0, explode: 1 },
+  { yaw: -395, tx: 0,   ty: 0.62, tz: 0,    ch: 1.05, dist: 8.6, frunk: 0, lift: 0, xray: 0, explode: 0 },
+];
+const N = SECTIONS.length, T_END = N - 1;
+
+// captions (+ static fallback text)
+const capsEl = document.getElementById("caps");
+const caps = SECTIONS.map((s, i) => {
+  if (i === 0) return document.getElementById("hero");
+  const d = document.createElement("div"); d.className = "cap";
+  d.innerHTML = `<h2>${s.h}</h2><p>${s.p}</p>`; capsEl.appendChild(d); return d;
+});
+document.getElementById("fallback").innerHTML =
+  `<p class="note">The 3D car needs WebGL, which isn't available in this browser. Here is the tour as text.</p>` +
+  SECTIONS.map(s => `<h2>${s.h}</h2><p>${s.p}</p>`).join("");
+
+// ===================================================================== WebGL check
+const canvas = document.getElementById("c");
+const hasGL = (() => { try { return !!(window.WebGLRenderingContext && (canvas.getContext("webgl2") || canvas.getContext("webgl"))); } catch (e) { return false; } })();
+if (!hasGL) { document.body.classList.add("nogl"); window.EV = { ready: true, nogl: true }; throw new Error("WebGL unavailable: showing text fallback"); }
+
+const THREE = await import("three");
+const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+const { DRACOLoader } = await import("three/addons/loaders/DRACOLoader.js");
+const { RoomEnvironment } = await import("three/addons/environments/RoomEnvironment.js");
+const { gsap, ScrollTrigger, Lenis } = window;
+gsap.registerPlugin(ScrollTrigger);
+const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ===================================================================== renderer, light, contact shadow
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+} catch (e) { document.body.classList.add("nogl"); window.EV = { ready: true, nogl: true }; throw e; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.75;
+const key = new THREE.DirectionalLight(0xffffff, 1.5);
+key.position.set(3, 8, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6;
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
+scene.add(key);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e8e4, 0.55));
+
+function radialTexture(stops) {
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d"), gr = g.createRadialGradient(128, 128, 4, 128, 128, 128);
+  for (const [o, col] of stops) gr.addColorStop(o, col);
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 5.1), new THREE.MeshBasicMaterial({
+  map: radialTexture([[0, "rgba(0,0,0,0.42)"], [0.55, "rgba(0,0,0,0.16)"], [1, "rgba(0,0,0,0)"]]), transparent: true, depthWrite: false }));
+blob.rotation.x = -Math.PI / 2; blob.position.y = 0.002;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.10 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+
+// ===================================================================== model
+const draco = new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.7/");
+const loader = new GLTFLoader().setDRACOLoader(draco);
+const [gltf, META] = await Promise.all([loader.loadAsync("assets/ev_car.glb"), fetch("assets/ev_car.parts.json").then(r => r.json())]);
+const car = gltf.scene;
+const turntable = new THREE.Group(); turntable.add(car); turntable.add(blob); scene.add(turntable);
+const node = n => car.getObjectByName(n);
+car.updateMatrixWorld(true);
+const REST_BOX = new THREE.Box3().setFromObject(car);
+
+function partOf(o) { while (o && !(o.userData && o.userData.system)) o = o.parent; return o; }
+const isWheel = n => /^(tyre|rim|disc|caliper)_/.test(n);
+const GREY = new THREE.Color("#D9D9D6");
+const MATS = [];
+car.traverse(o => {
+  if (!o.isMesh) return;
+  const p = partOf(o); if (!p) return;
+  o.castShadow = p.userData.cast_shadow !== false; o.receiveShadow = true;
+  o.material = o.material.clone();                                   // per mesh: each fades / tints on its own
+  const m = o.material, sys = p.userData.system;
+  const cls = isWheel(p.name) ? "wheel" : (sys === "body" || sys === "cabin") ? "shell" : "internal";
+  MATS.push({ o, m, part: p.name, cls, c0: m.color.clone(), o0: m.opacity, t0: m.transparent, dw0: m.depthWrite,
+              e0: m.emissive ? m.emissive.clone() : null, ei0: m.emissiveIntensity ?? 1 });
+});
+
+// charge-port glow (the port door is part of the body shell): a soft orange disc on the car-left rear quarter
+const port = node("charge_port");
+const portGlow = new THREE.Group();
+const pgCore = new THREE.Mesh(new THREE.CircleGeometry(0.05, 40), new THREE.MeshBasicMaterial({ color: "#F97316", transparent: true, opacity: 0, depthWrite: false }));
+const pgHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({
+  map: radialTexture([[0, "rgba(249,115,22,0.85)"], [0.35, "rgba(249,115,22,0.35)"], [1, "rgba(249,115,22,0)"]]), transparent: true, opacity: 0, depthWrite: false }));
+pgHalo.position.x = -0.002; portGlow.add(pgHalo, pgCore);
+pgCore.rotation.y = pgHalo.rotation.y = Math.PI / 2;                 // face car-left (+X)
+{
+  const wp = port.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0.016, 0, 0));
+  const wq = port.getWorldQuaternion(new THREE.Quaternion());
+  port.add(portGlow); portGlow.position.copy(port.worldToLocal(wp)); portGlow.quaternion.copy(wq.invert());
+}
+
+// explode offsets (top-level parts only), lid hinges
+const rest = new Map();
+for (const [n, p] of Object.entries(META.parts)) { const o = node(n); if (o && !p.parent) rest.set(o, { pos: o.position.clone(), ex: new THREE.Vector3(...p.explode) }); }
+const xAxis = new THREE.Vector3(1, 0, 0), tmpQ = new THREE.Quaternion();
+const LIDS = ["frunk_lid", "liftgate"].map(n => ({ o: node(n), q0: node(n).quaternion.clone(), deg: META.parts[n].hinge.open_deg }));
+const anchorOf = n => node("anchor_" + n) || node(n);
+
+// ===================================================================== master timeline (scroll-scrubbed, nothing autoplays)
+const S = { ...POSES[0] };
+const tl = gsap.timeline({ paused: true, defaults: { ease: REDUCED ? "none" : "power2.inOut" } });
+for (let i = 1; i < N; i++) {
+  const dur = REDUCED ? 0.001 : 0.5;
+  tl.to(S, { ...POSES[i], duration: dur }, REDUCED ? i - 0.5 : i - 0.62);
+}
+tl.set({}, {}, T_END);                                                // timeline length = 8 units = 8 x 100vh of scroll
+let dirty = true;
+tl.eventCallback("onUpdate", () => { dirty = true; });
+ScrollTrigger.create({ trigger: "#scroll", start: "top top", end: "bottom bottom", scrub: true, animation: tl,
+                       onRefresh: () => { dirty = true; } });
+
+let lenis = null;
+if (!REDUCED && Lenis) {
+  lenis = new Lenis({ lerp: 0.12 });
+  lenis.on("scroll", ScrollTrigger.update);
+  gsap.ticker.add(t => lenis.raf(t * 1000));
+  gsap.ticker.lagSmoothing(0);
+}
+
+// ===================================================================== per-frame state from the timeline time
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = t => t * t * (3 - 2 * t);
+// 0..1 window around section i: rises over [i-a1, i-a0], falls over [i+a0, i+a1]
+function win(t, i, a0, a1) {
+  const up = i === 0 ? 1 : smooth(clamp((t - (i - a1)) / (a1 - a0)));
+  const dn = i === T_END ? 1 : smooth(clamp(((i + a1) - t) / (a1 - a0)));
+  return Math.min(up, dn);
+}
+const tmpC = new THREE.Color(), V = new THREE.Vector3(), V2 = new THREE.Vector3();
+const lead = document.getElementById("lead"), dot = document.getElementById("dot"), label = document.getElementById("label");
+const bar = document.querySelector("#bar i"), word = document.getElementById("word");
+let W = 1, H = 1, portrait = false;
+
+function project(v) { V2.copy(v).project(camera); return { x: (V2.x + 1) / 2 * W, y: (1 - V2.y) / 2 * H, z: V2.z }; }
+function carScreenBox(explode) {
+  const b = REST_BOX, pts = [];
+  for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y + 0.9 * explode]) for (const z of [b.min.z, b.max.z])
+    pts.push(project(V.set(x, y, z).applyMatrix4(turntable.matrixWorld)));
+  return { l: Math.min(...pts.map(p => p.x)), r: Math.max(...pts.map(p => p.x)), t: Math.min(...pts.map(p => p.y)), b: Math.max(...pts.map(p => p.y)) };
+}
+
+function setTransparent(m, v) { if (m.transparent !== v) { m.transparent = v; m.needsUpdate = true; } }   // shader keeps no stale state
+const INFO = { t: 0, section: 0, highlighted: [], label: null };
+function update() {
+  const t = tl.time();
+  const sec = clamp(Math.round(t), 0, T_END);
+  // ---------------------------------------------------------------- car pose + camera
+  turntable.rotation.y = THREE.MathUtils.degToRad(S.yaw);
+  turntable.updateMatrixWorld(true);
+  for (const L of LIDS) L.o.quaternion.copy(L.q0).multiply(tmpQ.setFromAxisAngle(xAxis, THREE.MathUtils.degToRad(L.deg * (L.o.name === "frunk_lid" ? S.frunk : S.lift))));
+  for (const [o, r] of rest) o.position.copy(r.pos).addScaledVector(r.ex, S.explode);
+  const tw = V.set(S.tx, S.ty, S.tz).applyAxisAngle(new THREE.Vector3(0, 1, 0), turntable.rotation.y);
+  const k = portrait ? clamp(0.78 / camera.aspect, 1, 2.1) : 1;       // portrait: step back so the car fits the width
+  camera.position.set(tw.x, tw.y + S.ch * (portrait ? 1.1 : 1), tw.z + S.dist * k);
+  camera.lookAt(tw);
+  camera.updateMatrixWorld(true);
+  // ---------------------------------------------------------------- highlight: only the current part
+  const H_ = {};
+  for (let i = 1; i < N; i++) if (SECTIONS[i].part) { const h = win(t, i, 0.3, 0.46); if (h > 0) H_[SECTIONS[i].part] = Math.max(H_[SECTIONS[i].part] || 0, h); }
+  const x = S.xray;
+  for (const R of MATS) {
+    const m = R.m;
+    if (R.cls === "shell") {
+      m.opacity = THREE.MathUtils.lerp(R.o0, 0.2, x);
+      setTransparent(m, R.t0 || x > 0.001);
+      m.depthWrite = x > 0.001 ? false : R.dw0;
+      R.o.renderOrder = x > 0.001 ? 2 : 0;
+      continue;
+    }
+    const sec_ = SECTIONS.find(s => s.part === R.part);
+    const h = H_[R.part] || 0, dim = R.cls === "internal" ? x * (1 - h) : 0;
+    m.color.copy(R.c0).lerp(GREY, dim);
+    if (h > 0) m.color.lerp(tmpC.set(sec_.color), 0.85 * h);
+    m.opacity = THREE.MathUtils.lerp(R.o0, 0.35, dim);
+    setTransparent(m, R.t0 || dim > 0.001);
+    m.depthWrite = true;
+    R.o.renderOrder = dim > 0.001 ? 1 : 0;
+    if (R.e0) {
+      if (h > 0) { m.emissive.set(sec_.color); m.emissiveIntensity = 0.55 * h; }
+      else { m.emissive.copy(R.e0); m.emissiveIntensity = R.ei0; }
+    }
+  }
+  const hp = H_.charge_port || 0;
+  pgCore.material.opacity = 0.9 * hp; pgHalo.material.opacity = hp; portGlow.visible = hp > 0.001;
+  // ---------------------------------------------------------------- captions, hero word, progress bar
+  caps.forEach((c, i) => {
+    const o = REDUCED ? win(t, i, 0.38, 0.5) : win(t, i, 0.34, 0.48);
+    c.style.opacity = o.toFixed(3); c.style.visibility = o > 0.002 ? "visible" : "hidden";
+    if (!REDUCED && i > 0) c.style.transform = `translateY(${((1 - o) * 14).toFixed(1)}px)`;
+  });
+  word.style.opacity = (1 - smooth(clamp((t - 0.15) / 0.4))).toFixed(3);
+  bar.style.width = (t / T_END * 100).toFixed(2) + "%";
+  if (REDUCED) {                                                      // cross-fade instead of motion at each pose change
+    const f = Math.min(...POSES.map((_, i) => Math.abs(t - (i - 0.5))));
+    canvas.style.opacity = (0.15 + 0.85 * smooth(clamp(f / 0.12))).toFixed(3);
+  }
+  // ---------------------------------------------------------------- callout label for the current part
+  const s = SECTIONS[sec];
+  const draw = s.part ? (REDUCED ? win(t, sec, 0.3, 0.42) : smooth(clamp((t - (sec - 0.3)) / 0.26))) : 0;
+  const fade = s.part ? win(t, sec, 0.3, 0.42) : 0;
+  const vis = Math.min(draw > 0 ? 1 : 0, fade);
+  INFO.t = +t.toFixed(4); INFO.section = sec;
+  INFO.highlighted = Object.entries(H_).filter(([, h]) => h > 0.5).map(([n]) => n);
+  if (s.part && vis > 0.001) {
+    const a = project(anchorOf(s.part).getWorldPosition(V));
+    const box = carScreenBox(S.explode);
+    label.querySelector("b").textContent = s.name; label.querySelector("span").textContent = s.line;
+    label.querySelector("i").style.background = s.color;
+    const lw = label.offsetWidth, lh = label.offsetHeight, m = portrait ? 10 : 16;
+    let lx, ly;
+    const right = a.x >= (box.l + box.r) / 2;                          // label goes to the side the part is on, outside the car
+    if (!portrait && (right ? box.r + 40 + lw < W - m : box.l - 40 - lw > m)) {
+      lx = right ? box.r + 40 : box.l - 40 - lw;
+      ly = clamp(a.y - lh / 2 - H * 0.08, m, H - lh - m);
+    } else {                                                           // no room at the sides: above the car
+      lx = clamp(a.x + (right ? -lw + 30 : -30), m, W - lw - m);
+      ly = clamp(box.t - lh - 26, m, H - lh - m);
+      if (ly + lh > a.y - 12) ly = clamp(box.b + 20, m, H - lh - m);
+    }
+    const ex = (lx + lw / 2 < a.x) ? lx + lw : lx, ey = clamp(a.y, ly + 8, ly + lh - 8);
+    const tx_ = a.x + (ex - a.x) * draw, ty_ = a.y + (ey - a.y) * draw;
+    lead.setAttribute("x1", a.x.toFixed(1)); lead.setAttribute("y1", a.y.toFixed(1));
+    lead.setAttribute("x2", tx_.toFixed(1)); lead.setAttribute("y2", ty_.toFixed(1));
+    dot.setAttribute("cx", a.x.toFixed(1)); dot.setAttribute("cy", a.y.toFixed(1)); dot.setAttribute("fill", s.color);
+    lead.style.opacity = dot.style.opacity = fade.toFixed(3);
+    const lo = clamp((draw - 0.75) / 0.25) * fade;
+    label.style.opacity = lo.toFixed(3);
+    label.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
+    INFO.label = { part: s.part, text: s.name, opacity: +lo.toFixed(3), rect: [lx, ly, lw, lh].map(v => Math.round(v)), anchor: [Math.round(a.x), Math.round(a.y)] };
+  } else {
+    lead.style.opacity = dot.style.opacity = 0; label.style.opacity = 0;
+    INFO.label = null;
+  }
+}
+
+// ===================================================================== resize + render (only when something changed)
+function resize() {
+  W = canvas.clientWidth; H = canvas.clientHeight; portrait = W / H < 1;
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.fov = portrait ? 34 : 28;
+  if (portrait) camera.setViewOffset(W, H, 0, H * 0.06, W, H); else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+  dirty = true;
+}
+window.addEventListener("resize", () => { resize(); ScrollTrigger.refresh(); });
+resize();
+gsap.ticker.add(() => {
+  if (!dirty) return;
+  dirty = false;
+  update();
+  renderer.render(scene, camera);
+});
+document.fonts && document.fonts.ready.then(() => { dirty = true; });
+
+// test hooks (read-only state + jump to a scroll position)
+window.EV = {
+  ready: true, info: () => JSON.parse(JSON.stringify(INFO)), tl, car, META,
+  scrollToSection: (i) => { const y = i * window.innerHeight; if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); ScrollTrigger.update(); },
+  scrollToProgress: (p) => { const y = p * (document.getElementById("scroll").offsetHeight - window.innerHeight); if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y); ScrollTrigger.update(); },
+};
+</script>
+</body>
+</html>
