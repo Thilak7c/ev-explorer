@@ -3,3 +3,4 @@ demo0.html
 *.blend
 *.psd
 .vercel
+.env*
