@@ -1,6 +1,7 @@
-"""Stage 2.1b — build an ORIGINAL smooth stylised EV saloon body from numbers only.
+"""Stage 2.4 — build the smooth stylised compact-crossover body from numbers only (2.1b saloon pipeline, re-fitted).
 
-Inputs : model/spec/reference.json (measurements), model/spec/style.json (all parameters)
+Inputs : model/spec/reference_y.json (manual dimensions + numbers traced from a private side photo; no pixels),
+         model/spec/style.json (all parameters)
 Output : model/build/ev_body.blend
 Run    : blender.exe -b --factory-startup --python model/scripts/build_body.py
 Deterministic: starts from an empty scene, no randomness.
@@ -15,7 +16,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.dirname(HERE)
-REF = json.load(open(os.path.join(MODEL, "spec", "reference.json"), encoding="utf-8"))
+REF = json.load(open(os.path.join(MODEL, "spec", "reference_y.json"), encoding="utf-8"))
 ST = json.load(open(os.path.join(MODEL, "spec", "style.json"), encoding="utf-8"))
 OUT_BLEND = os.path.join(MODEL, "build", "ev_body.blend")
 BUILD_INFO = os.path.join(MODEL, "build", "build_info.json")
@@ -162,6 +163,27 @@ def set_origin(ob, M_world):
     ob.matrix_world = M_world
 
 
+def band(path_pts, normals, half_w, h0, h1):
+    """thin solid strip along a polyline on a surface (car coords) -> verts, faces"""
+    V, F = [], []
+    P = np.array(path_pts); N = np.array(normals)
+    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-12
+    HWs = np.broadcast_to(np.asarray(half_w, float), (len(P),))
+    H1s = np.broadcast_to(np.asarray(h1, float), (len(P),))
+    for p, n, t, hw, h1_ in zip(P, N, T, HWs, H1s):
+        sdir = np.cross(n, t); sdir /= np.linalg.norm(sdir) + 1e-12
+        for h in (h0, max(h1_, h0 + 1e-5)):
+            V.append(p - sdir * hw + n * h); V.append(p + sdir * hw + n * h)
+    m = len(P)
+    q = lambda j, k: 4 * j + k
+    for j in range(m - 1):
+        a, b = j, j + 1
+        F += [(q(a, 2), q(a, 3), q(b, 3), q(b, 2)), (q(a, 0), q(b, 0), q(b, 1), q(a, 1)),
+              (q(a, 0), q(a, 2), q(b, 2), q(b, 0)), (q(a, 1), q(b, 1), q(b, 3), q(a, 3))]
+    F += [(q(0, 0), q(0, 1), q(0, 3), q(0, 2)), (q(m - 1, 0), q(m - 1, 2), q(m - 1, 3), q(m - 1, 1))]
+    return V, F
+
+
 # ============================================================== scene
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -176,10 +198,11 @@ MAT["DELETE"] = bpy.data.materials.new("_DELETE_")
 # ============================================================== spec numbers
 SP = REF["side_profile_points"]
 D_WS = SP["windscreen_base"]["d"]
-D_RG = SP["rear_glass_base"]["d"]
-Z_RG = SP["rear_glass_base"]["z"]
+D_RG = SP["liftgate_hinge"]["d"]          # canopy (roof glass) rear end = liftgate hinge line; the liftgate carries the rear window
+Z_RG = SP["liftgate_hinge"]["z"]
 NOSE_Z = SP["bumper_nose"]["z"]
-BELT = ST["greenhouse"]["beltline_z"]
+BELT = SP["beltline_z"]
+SFE = REF["side_features"]
 W = REF["wheels"]
 FD, RD = REF["chassis"]["front_axle_d"], REF["chassis"]["rear_axle_d"]
 BS = ST["body"]
@@ -236,6 +259,11 @@ for i, dv in enumerate(SD):
     if D_WS < dv < D_WS + 0.06:
         TOP[i] = np.nan
 okm = ~np.isnan(TOP); TOP = np.interp(SD, SD[okm], TOP[okm])
+# sill drop between the arches: the section's rounded lower corner puts the visible sill edge above the traced
+# outline; lowering the centreline bottom there brings the sill edge (and the floor-opening edge) down to it
+SDR = BS["sill_drop"]
+for i, dv in enumerate(SD):
+    BOT[i] -= SDR["amount"] * smoothstep((dv - FD - R_ARCH_F) / SDR["blend"]) * smoothstep((RD - R_ARCH_R - dv) / SDR["blend"])
 sig = BS["profile_smoothing_sigma_stations"]
 TOP_S, BOT_S, HW_S = gsmooth(TOP, sig), gsmooth(BOT, sig), gsmooth(HW, sig)
 TOP_S[:1], BOT_S[:1], HW_S[:1] = TOP[:1], BOT[:1], HW[:1]
@@ -247,7 +275,7 @@ TAIL_Z = (TOP[-1] + BOT[-1]) / 2
 F0 = FD + R_ARCH_F + BS["floor_opening_margin_to_arch"]
 F1 = RD - R_ARCH_R - BS["floor_opening_margin_to_arch"]
 D0, D1 = SD[0], SD[-1]
-keys = [D0, D_WS, F0, F1, D_RG, D1]
+keys = sorted([D0, D_WS, F0, F1, D_RG, D1])          # crossover: the floor opening starts ahead of the windscreen base
 STN = [0.0] + [BS["nose_cap_depth"] * (k / 4) ** 2 for k in (1, 2, 3)]
 for a, b in zip(keys[:-1], keys[1:]):
     n = max(1, int(round((b - a) / BS["station_spacing"])))
@@ -434,6 +462,26 @@ def top_hit(x, d):
     return ray(B0, (x, d, 5), (0, 0, -1))
 
 
+LS = ST["lights"]
+
+
+def light_samples(spec, sgn, rear, scale_h=1.0, n=None):
+    """rays from a point on the centreline (d = centre_d, height z(t)) at angles from straight ahead/behind;
+    z and height vary along the strip (piecewise linear in t = 0 inner end ... 1 outer end)"""
+    out = []
+    n = n or spec["samples"]
+    a0_, a1_ = (math.radians(a) for a in spec["angles_deg"])
+    for t in np.linspace(0, 1, n):
+        a = a0_ + (a1_ - a0_) * t
+        z = float(np.interp(t, spec["t"], spec["z"])); h = float(np.interp(t, spec["t"], spec["h"])) * scale_h
+        dv = (sgn * math.sin(a), math.cos(a) if rear else -math.cos(a), 0)
+        lo = ray(B0, (0.0, spec["centre_d"], z - h / 2), dv)
+        hi = ray(B0, (0.0, spec["centre_d"], z + h / 2), dv)
+        if lo and hi:                                         # rays start inside the body: flip normals outward
+            out.append(((lo[0], -lo[1]), (hi[0], -hi[1])))
+    return out
+
+
 # ============================================================== cutters
 def cutter_from_grid(name, P, dirs, depth_in, out, bottom_mat, bottom_along_dirs=False):
     """P: (nu, nv, 3) surface points (car), dirs: (nu, nv, 3) outward offset directions"""
@@ -487,6 +535,11 @@ def cutter_diag(ob):
         for g in (lf for v in f.verts for lf in v.link_faces):
             adj.add((f.index, g.index))
     selfx = [p for p in pairs if p[0] != p[1] and p not in adj]
+    if selfx and "nu" not in ob:
+        bm.faces.ensure_lookup_table()
+        cs_ = np.array([tuple(blender_to_car(ob.matrix_world @ bm.faces[i].calc_center_median())) for p in selfx for i in p])
+        print("  SELFX car-frame extent: x", np.round([cs_[:, 0].min(), cs_[:, 0].max()], 3), "d", np.round(np.percentile(cs_[:, 1], [0, 10, 50, 90, 100]), 3),
+              "z", np.round(np.percentile(cs_[:, 2], [0, 10, 50, 90, 100]), 3))
     bm.free()
     if selfx and "nu" in ob:
         nu, nv = ob["nu"], ob["nv"]; ng = 2 * (nu - 1) * (nv - 1)
@@ -555,8 +608,20 @@ def rear_round(x, hw, rear, r):
     return rear - (r - math.sqrt(max(r * r - ex * ex, 0.0))) if ex > 0 else rear
 
 
+# the lid's front shut line runs behind the headlights' top edge (+ gap + clearance): lamps stay on the fixed body
+_lt = sorted((abs(hi[0].x), hi[0].y) for sgn in (1, -1) for lo, hi in light_samples(LS["front"], sgn, False))
+LT = np.array(_lt)
+
+
+def light_rear_d(x):
+    ax = abs(x)
+    if ax < LT[:, 0].min() - FR["light_fade_x"] or ax > LT[:, 0].max():
+        return -1.0
+    return float(np.interp(ax, LT[:, 0], LT[:, 1])) + GAP + FR["light_clearance"]
+
+
 xs_lid = xs_edge_dense(LIDHW, 49)
-_df = np.array([d_front(x) for x in xs_lid])
+_df = np.array([max(d_front(x), light_rear_d(x)) for x in xs_lid])
 _df = gsmooth(np.maximum(_df, _df[::-1]), 3.0)                 # symmetric, smooth front edge (no stair-steps)
 DFRONT = {round(x, 6): float(v) for x, v in zip(xs_lid, _df)}
 P_lid_f, _ = grid_topdown(xs_lid, lambda x: np.linspace(DFRONT[round(x, 6)], rear_round(x, LIDHW, LID_F_REAR, FRC), 41))
@@ -566,8 +631,8 @@ P_rec_f, Dr_f = grid_topdown(xs_edge_dense(LIDHW + GAP, 49),
 P_hole_f, Dh_f = grid_topdown(xs_edge_dense(FR["hole_half_width"], 41),
                               lambda x: np.linspace(FR["hole_front_d"], rear_round(x, FR["hole_half_width"], HOLE_F_REAR, FRC - OV), 25))
 
-# ---------------- trunk (centreline-normal projection, wraps over the deck edge)
-TR = ST["trunk"]
+# ---------------- liftgate (centreline-normal projection from the roof rear edge, over the rear window, down the tail)
+TR = ST["liftgate"]
 cl = []
 for d in np.linspace(D_RG - 0.03, 3.999, 260):
     h = top_hit(0, d)
@@ -617,7 +682,9 @@ def xlim_row(s, hw_cap, edge_margin):
     x, last = 0.0, 0.0
     while x < 0.9:
         h, _ = proj_row(x, s)
-        if h is None or abs(x) > min(hw_cap, w_loft(h[0].y) - edge_margin):
+        # edge = side cap, or the surface turning round the corner (normal), or the plan width at that station
+        # (the plan test only inside the station range: on the tail cap the station width shrinks to 0)
+        if h is None or abs(x) > hw_cap or abs(h[1].x) > TR["edge_normal_x"] or                 (h[0].y < D1 and abs(x) > w_loft(h[0].y) - edge_margin):
             break
         last = x; x += 0.001
     return last
@@ -677,9 +744,10 @@ P_rec_t, Dr_t, _ = grid_trunk(S_REC_T0, S_REC_T1, TR["hole_half_width"] + OV + G
 
 # ---------------- apply cuts: recesses (keep dark flange), holes (bottom deleted), arches
 RD_ = PN["recess_depth"]; LIP = PN["lip_depth"]
+cutter_diag(body)                                            # the target must be closed and free of self-intersections
 boolean_cut(body, cutter_from_grid("cut_rec_f", P_rec_f, Dr_f, RD_, 0.05, 0))
 boolean_cut(body, cutter_from_grid("cut_hole_f", P_hole_f, Dh_f, LIP, 0.06, 1))
-boolean_cut(body, cutter_from_grid("cut_rec_t", P_rec_t, Dr_t, RD_, 0.02, 0, bottom_along_dirs=True))
+boolean_cut(body, cutter_from_grid("cut_rec_t", P_rec_t, Dr_t, TR.get("recess_depth", RD_), 0.02, 0, bottom_along_dirs=TR.get("recess_floor_half_normal", True)))
 boolean_cut(body, cutter_from_grid("cut_hole_t", P_hole_t, Dh_t, LIP, 0.03, 1, bottom_along_dirs=True))
 
 ARCHES = {}
@@ -701,6 +769,51 @@ for key, w in W.items():
     recalc_outward(cut)
     boolean_cut(body, cut)
 
+# ---------------- door shut lines: thin slots (width x depth from style) cut along the traced cut lines, both sides
+DS = ST["doors"]
+
+
+def side_hit(sgn, d, z):
+    h = ray(B0, (sgn * 3.0, d, z), (-sgn, 0, 0))
+    return (np.array(h[0]), np.array(h[1])) if h else None
+
+
+def side_path(sgn, poly, z_top, z_bot, n=48):
+    """resample a traced (d, z) cut line by arc length (extended to z_top / z_bot), project it on the side"""
+    P = np.array(sorted(poly, key=lambda p: -p[1]), float)
+    if z_top is not None and P[0, 1] < z_top:
+        P = np.vstack([[P[0, 0] + (P[0, 0] - P[1, 0]) / max(P[0, 1] - P[1, 1], 1e-6) * (z_top - P[0, 1]), z_top], P])
+    if z_bot is not None and P[-1, 1] > z_bot:
+        P = np.vstack([P, [P[-1, 0], z_bot]])
+    seg_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    t = np.linspace(0, seg_[-1], n)
+    dz = np.stack([np.interp(t, seg_, P[:, 0]), np.interp(t, seg_, P[:, 1])], 1)
+    for k in range(2):
+        dz[:, k] = np.r_[dz[:1, k], gsmooth(dz[:, k], 1.5)[1:-1], dz[-1:, k]]
+    hits = [side_hit(sgn, d, z) for d, z in dz]
+    return [h for h in hits if h is not None]
+
+
+def slot_cutter(name, hits, width, depth):
+    pts = np.array([h[0] for h in hits]); N = np.array([h[1] for h in hits])
+    N = np.stack([gsmooth(N[:, k], 2.0) for k in range(3)], 1); N /= np.linalg.norm(N, axis=1)[:, None]
+    V, F = band(pts, N, width / 2, -depth, 0.02)
+    ob = new_object(name, [cb(v) for v in V], F, [MAT["trim_dark"]])
+    recalc_outward(ob)
+    return ob
+
+
+N_DOOR_CUTS = 0
+for sgn in (-1, 1):
+    for key, zt, zb in (("door_cut_front", BELT - DS["top_below_belt"], DS["bottom_z"]),
+                        ("door_cut_mid", BELT - DS["top_below_belt"], DS["bottom_z"]),
+                        ("door_cut_rear", BELT - DS["top_below_belt"], None)):
+        hits = side_path(sgn, SFE[key], zt, zb)
+        boolean_cut(body, slot_cutter(f"cut_{key}_{'L' if sgn < 0 else 'R'}", hits, DS["gap_width"], DS["gap_depth"]))
+        N_DOOR_CUTS += 1
+
+print("DOOR CUTS", N_DOOR_CUTS)
+
 # delete tagged faces (cabin top, floor, hole bottoms)
 bm = bm_of(body)
 del_idx = [i for i, m in enumerate(body.data.materials) if m == MAT["DELETE"]]
@@ -711,6 +824,23 @@ bmesh.ops.delete(bm, geom=loose, context="VERTS")
 bm_write(bm, body)
 for i in sorted(del_idx, reverse=True):
     body.data.materials.pop(index=i)
+# ---------------- gloss-black rocker strip between the arches: one clean bisect line at the door bottoms
+RK = ST["rocker"]
+body.data.materials.append(MAT["trim_gloss"])
+I_GLOSS = len(body.data.materials) - 1
+bm = bm_of(body)
+d0_rk = ARCHES["FL"]["d"] + ARCHES["FL"]["R"] * 0.5; d1_rk = ARCHES["RL"]["d"] - ARCHES["RL"]["R"] * 0.5
+fs = [f for f in bm.faces if all(d0_rk - 0.3 < v.co.y + 2.0 < d1_rk + 0.3 and v.co.z < RK["top_z"] + 0.05 for v in f.verts)]
+bmesh.ops.bisect_plane(bm, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}),
+                       dist=1e-6, plane_co=(0, 0, RK["top_z"]), plane_no=(0, 0, 1))
+bm.normal_update()
+n_rk = 0
+for f in bm.faces:
+    c = f.calc_center_median()
+    if c.z < RK["top_z"] and abs(c.x) > RK["min_abs_x"] and d0_rk - 0.25 < c.y + 2.0 < d1_rk + 0.25 and abs(f.normal.x) > 0.25             and f.material_index == 0:
+        f.material_index = I_GLOSS; n_rk += 1
+bm_write(bm, body)
+print("ROCKER faces", n_rk)
 BODY_CORE_TRIS = tri_count(body)
 
 # ============================================================== 2b) greenhouse
@@ -762,27 +892,6 @@ def row_of_d(dv):
     return float(np.interp(dv, STN[K_WS:K_RG + 1], np.arange(len(ROWS))))
 
 
-def band(path_pts, normals, half_w, h0, h1):
-    """thin solid strip along a polyline on a surface (car coords) -> verts, faces"""
-    V, F = [], []
-    P = np.array(path_pts); N = np.array(normals)
-    T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None] + 1e-12
-    HWs = np.broadcast_to(np.asarray(half_w, float), (len(P),))
-    H1s = np.broadcast_to(np.asarray(h1, float), (len(P),))
-    for p, n, t, hw, h1_ in zip(P, N, T, HWs, H1s):
-        sdir = np.cross(n, t); sdir /= np.linalg.norm(sdir) + 1e-12
-        for h in (h0, max(h1_, h0 + 1e-5)):
-            V.append(p - sdir * hw + n * h); V.append(p + sdir * hw + n * h)
-    m = len(P)
-    q = lambda j, k: 4 * j + k
-    for j in range(m - 1):
-        a, b = j, j + 1
-        F += [(q(a, 2), q(a, 3), q(b, 3), q(b, 2)), (q(a, 0), q(b, 0), q(b, 1), q(a, 1)),
-              (q(a, 0), q(a, 2), q(b, 2), q(b, 0)), (q(a, 1), q(b, 1), q(b, 3), q(a, 3))]
-    F += [(q(0, 0), q(0, 1), q(0, 3), q(0, 2)), (q(m - 1, 0), q(m - 1, 2), q(m - 1, 3), q(m - 1, 1))]
-    return V, F
-
-
 def strip_object(name, segs, mat):
     V, F = [], []
     for sv, sf in segs:
@@ -799,7 +908,7 @@ R_A0 = float(round(row_of_d(D_WS + BS["cabin_crown_ramp_front"])))
 SZ_RAIL = GH["rail_height_fraction"]
 PHI_RAIL = math.degrees(math.asin(SZ_RAIL ** (MEXP / 2)))
 C_RAIL = PHI_RAIL / 180 * NT
-pillars = []
+pillars, pillars_black = [], []
 NPS = GH.get("pillar_path_samples", 120)
 RLAST = len(ROWS) - 1
 B_GLASS = BVHTree.FromPolygons([tuple(p) for p in G.reshape(-1, 3)],
@@ -826,14 +935,14 @@ def pillar_band(path, wdt, taper=None):
 
 for side_c in (C_RAIL, NT - C_RAIL):
     base_c = 0.0 if side_c < NT / 2 else float(NT)
-    rA, rB, rC = row_of_d(GH["a_pillar_top_d"]), row_of_d(GH["b_pillar_d"]), row_of_d(GH["c_pillar_top_d"])
+    rA, rB = row_of_d(GH["a_pillar_top_d"]), row_of_d(SP["b_pillar_d"])
     # ONE continuous A-pillar -> roof rail -> C-pillar curve: sine ease-out into the rail and ease-in out of
     # it (zero slope where they meet -> no kinks), steep where it lands on the shoulder at cowl / rear deck
     # the pillars land where the shoulder has reached the beltline (end of the cabin crown ramps); ahead of /
     # behind that the glass base still dips into the cowl / rear deck and a band there would cut the body
     r0 = R_A0
     r1 = RLAST - GH["sail"]["rail_end_rows"]
-    rWE = row_of_d(GH["sail"]["window_end_d"])
+    rWE = row_of_d(SP["quarter_window_tip"]["d"])
     rows_ = np.linspace(r0, r1, NPS * 2)
     cols_, wd_ = [], []
     for rf in rows_:
@@ -845,7 +954,7 @@ for side_c in (C_RAIL, NT - C_RAIL):
     tl = GH["pillar_end_taper_rows"]                             # ends fade into the body: no square block
     tap = [smoothstep((rf - r0) / tl) * smoothstep((r1 - rf) / tl) for rf in rows_]
     pillars.append(pillar_band(list(zip(rows_, cols_)), np.array(wd_), tap))
-    pillars.append(pillar_band([(rB, base_c + t * (side_c - base_c)) for t in np.linspace(0, 1, 40)], PW["B"]))
+    pillars_black.append(pillar_band([(rB, base_c + t * (side_c - base_c)) for t in np.linspace(0, 1, 40)], PW["B"]))
 pillar_ob = strip_object("pillars", pillars, MAT["paint"])
 
 
@@ -855,14 +964,19 @@ pillar_ob = strip_object("pillars", pillars, MAT["paint"])
 # behind window_end_d the side window turns into paint (sail / C-pillar) with rounded rear corners.
 # Every point is evaluated on the same canopy surface, so glass and paint share their borders exactly.
 SL = GH["sail"]; GGR = GH["grid"]
-D_WE = SL["window_end_d"]
+D_WE = SP["quarter_window_tip"]["d"]                         # rear tip of the quarter window (traced DLO)
 R_WE = row_of_d(D_WE)
+DLO = np.array(SFE["dlo"])
+A_TOP = GH["a_pillar_top_d"]
 
 
-def quarter(d, radius, frac):
-    """rounded rear corner: 0 ahead of the corner, rising to frac at window_end_d (vertical tangent there)"""
-    t = min(max((d - (D_WE - radius)) / radius, 0.0), 1.0)
-    return frac * (1 - math.sqrt(max(0.0, 1 - t * t)))
+def dlo_bounds(d):
+    """(z_lo, z_hi) of the traced side window outline at station d, or None outside it"""
+    zs = []
+    for (d0, z0), (d1, z1) in zip(DLO, np.roll(DLO, -1, 0)):
+        if abs(d1 - d0) > 1e-9 and (d0 - d) * (d1 - d) <= 0:
+            zs.append(z0 + (z1 - z0) * (d - d0) / (d1 - d0))
+    return (min(zs), max(zs)) if len(zs) >= 2 else None
 
 
 # windscreen lower edge = ONE smooth symmetric curve r_ws(c) in canopy (row, column) space: gently arched
@@ -883,17 +997,39 @@ def r_ws(c):
 
 R_M = float(math.ceil(R_A0) + 1)                             # back on plain canopy rows from here on
 rf_set = set(np.round(np.arange(R_M, RLAST + 1e-9, 1.0), 6))
-ra_ = row_of_d(D_WE - max(SL["upper_corner_radius"], SL["lower_corner_radius"]) - 0.02)
-rf_set |= set(np.round(np.arange(ra_, R_WE, 0.25), 6)) | {round(R_WE, 6)}            # finer round the corners
+rf_set |= set(np.round(np.arange(row_of_d(D_WE - SL["tip_refine_d"]), min(R_WE + 2.0, RLAST), 0.25), 6)) | {round(R_WE, 6)}
 RFS_C = sorted(v for v in rf_set if R_M < v <= RLAST)
-NFc, NSc, NRc = GGR["fill_cols"], GGR["side_cols"], GGR["roof_cols"]
+NFc, NSc, NRc, NTc = GGR["fill_cols"], GGR["side_cols"], GGR["roof_cols"], GGR["trim_cols"]
+TRIM_W = SL["trim_width"]
+
+
+def side_c_of_z(rf, z):
+    """canopy column (0 = shoulder ... C_RAIL) where the right-hand side of row rf reaches height z"""
+    cs = np.linspace(0.0, C_RAIL, 61)
+    zz = np.maximum.accumulate([canopy_eval(rf, c)[0][2] for c in cs])
+    return float(np.interp(z, zz, cs))
 
 
 def columns(d):
-    h_lo = quarter(d, SL["lower_corner_radius"], SL["lower_corner_frac"])
-    h_hi = 1.0 - quarter(d, SL["upper_corner_radius"], SL["upper_corner_frac"])
-    cs = list(np.linspace(0, h_lo, NFc + 1)) + list(np.linspace(h_lo, h_hi, NSc + 1)[1:]) + list(np.linspace(h_hi, 1, NFc + 1)[1:])
-    cs = [c * C_RAIL for c in cs]
+    """[lo paint | trim | side window | trim | hi paint] per side (+ roof glass), from the traced DLO.
+    Ahead of the A-pillar top the window runs up to the rail (windscreen side, the A-pillar band covers the edge);
+    ahead of the DLO front it runs down to the shoulder; behind the quarter-window tip it closes (sail = paint)."""
+    rf = row_of_d(d)
+    b = dlo_bounds(d)
+    if b is None and d > D_WE - 1e-6:
+        zm = SP["quarter_window_tip"]["z"]
+        c0 = side_c_of_z(rf, zm); cl = [c0] * 4
+    else:
+        zl, zh = b if b is not None else (-9.0, 9.0)
+        c_lo = side_c_of_z(rf, zl) if b is not None else 0.0
+        c_lt = side_c_of_z(rf, zl - TRIM_W) if b is not None else 0.0
+        if d < A_TOP or b is None:
+            c_hi = c_ht = C_RAIL
+        else:
+            c_hi = side_c_of_z(rf, zh); c_ht = side_c_of_z(rf, zh + TRIM_W)
+        cl = [c_lt, c_lo, c_hi, c_ht]
+        cl = list(np.maximum.accumulate(np.clip(cl, 0.0, C_RAIL)))
+    cs = list(np.linspace(0, cl[0], NFc + 1)) + list(np.linspace(cl[0], cl[1], NTc + 1)[1:]) +         list(np.linspace(cl[1], cl[2], NSc + 1)[1:]) + list(np.linspace(cl[2], cl[3], NTc + 1)[1:]) +         list(np.linspace(cl[3], C_RAIL, NFc + 1)[1:])
     return cs + list(np.linspace(C_RAIL, NT - C_RAIL, NRc + 1)[1:-1]) + [NT - c for c in reversed(cs)]
 
 
@@ -907,27 +1043,33 @@ for rf in RFS_C:
     d = float(np.interp(rf, np.arange(len(ROWS)), STN[K_WS:K_RG + 1]))
     row_specs.append(("glass", [rf] * len(CS0), columns(d)))
 GV = np.array([[canopy_eval(r_, c)[0] for r_, c in zip(rr, cs)] for _, rr, cs in row_specs]); NC = GV.shape[1]
-SEGS = [("lo", NFc), ("win", NSc), ("hi", NFc), ("roof", NRc), ("hi", NFc), ("win", NSc), ("lo", NFc)]
+SEGS = [("lo", NFc), ("trim", NTc), ("win", NSc), ("trim", NTc), ("hi", NFc), ("roof", NRc),
+        ("hi", NFc), ("trim", NTc), ("win", NSc), ("trim", NTc), ("lo", NFc)]
 col_kind = [k for k, n in SEGS for _ in range(n)]
-glass_f, paint_f = [], []
+glass_f, paint_f, trim_f = [], [], []
 for r in range(len(row_specs) - 1):
     r_lo = row_specs[r][1][0]
     for i in range(NC - 1):
         a = r * NC + i
         f = (a, a + 1, a + NC + 1, a + NC)
         k = col_kind[i]
+        P4 = GV.reshape(-1, 3)[list(f)]
+        if np.linalg.norm(P4[1] - P4[0]) < 1e-6 and np.linalg.norm(P4[2] - P4[3]) < 1e-6:
+            paint_f.append(f); continue                       # zero-width column: collapses in the paint clean-up
         if row_specs[r][0] == "cowl":
             paint_f.append(f)
-        elif k == "roof" or (k == "win" and r_lo < R_WE - 1e-6):
+        elif k in ("roof", "win"):
             glass_f.append(f)
+        elif k == "trim":
+            trim_f.append(f)
         else:
             paint_f.append(f)
 RFS = [rs[1][0] for rs in row_specs]
 GVb = [cb(p) for p in GV.reshape(-1, 3)]
 
 
-def sub_object(name, faces, mat, clean):
-    ob = new_object(name, GVb, faces, [mat], None, C_EXT)
+def sub_object(name, faces, mat, clean, mats=None, fm=None):
+    ob = new_object(name, GVb, faces, mats or [mat], fm, C_EXT)
     bm = bm_of(ob)
     if clean:                                                # zero-width segments collapse away
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
@@ -943,7 +1085,13 @@ MAT["glass"].use_backface_culling = True                 # blended glass: no bac
 try: MAT["glass"].use_transparency_overlap = False
 except Exception: pass
 shade_smooth(glass)
-gh_paint = sub_object("greenhouse_paint", paint_f, MAT["paint"], True)
+gh_paint = sub_object("greenhouse_paint", paint_f + trim_f, None, True, [MAT["paint"], MAT["trim_gloss"]],
+                      [0] * len(paint_f) + [1] * len(trim_f))
+# thin gloss-black divider between the rear door glass and the fixed quarter window + gloss-black B-pillars
+_cd = columns(SP["c_divider_d"]); _rc = row_of_d(SP["c_divider_d"])
+for c_a, c_b in ((_cd[NFc], _cd[NFc + 2 * NTc + NSc]), (NT - _cd[NFc], NT - _cd[NFc + 2 * NTc + NSc])):
+    pillars_black.append(pillar_band([(_rc, c_a + t * (c_b - c_a)) for t in np.linspace(0, 1, 30)], PW["C_divider"]))
+pillar_black_ob = strip_object("pillars_black", pillars_black, MAT["trim_gloss"])
 print("GREENHOUSE rows", len(RFS), "cols", NC, "glass faces", len(glass_f), "paint faces", len(gh_paint.data.polygons),
       "R_C", round(R_C, 2), "R_A0", round(R_A0, 2), "C_RAIL", round(C_RAIL, 3))
 
@@ -1012,11 +1160,13 @@ def mirror_parts_for(sgn):
 mirror_parts = []
 for sgn in (1, -1):
     for V_, F_ in mirror_parts_for(sgn):
-        ob = new_object("mirror_part", [cb(v) for v in V_], F_, [MAT["paint"], MAT["trim_dark"]])
+        ob = new_object("mirror_part", [cb(v) for v in V_], F_, [MAT["paint"], MAT["trim_dark"], MAT["trim_gloss"]])
         recalc_outward(ob)
         for p in ob.data.polygons:                            # rear-facing mirror face = dark glass
             if p.normal.y > 0.8 and len(V_) > 500:             # Blender +Y = car rearward (housing only)
                 p.material_index = 1
+            if len(V_) <= 500:                                 # stalk / base = gloss black
+                p.material_index = 2
         mirror_parts.append(ob)
 mirrors = mirror_parts[0]
 join(mirrors, mirror_parts[1:])
@@ -1102,15 +1252,18 @@ orient_from_point(cabin_backdrop, INTERIOR, inward=True)
 cabin_backdrop["temporary"] = "Stage 2.1c placeholder; replaced by the real cabin in Stage 2.2"
 
 # ============================================================== 2c/2d) lids
-def lid_object(name, P, hinge_car, flip_x):
+def lid_object(name, P, hinge_car, flip_x, face_kind=None):
+    """face_kind(a, b) -> 0 paint / 1 glass / 2 gloss trim for grid face (a, b); solidify offsets every kind to trim_dark"""
     nu, nv = P.shape[:2]
     V = [cb(p) for p in P.reshape(-1, 3)]
     F = [(a * nv + b, (a + 1) * nv + b, (a + 1) * nv + b + 1, a * nv + b + 1) for a in range(nu - 1) for b in range(nv - 1)]
-    ob = new_object(name, V, F, [MAT["paint"], MAT["trim_dark"]], None, C_EXT)
+    FK = [(0 if face_kind is None else face_kind(a, b)) for a in range(nu - 1) for b in range(nv - 1)]
+    # materials: 0 paint, 1 glass, 2 trim_gloss, 3..5 trim_dark (solidify material_offset 3 -> underside / rim)
+    ob = new_object(name, V, F, [MAT["paint"], MAT["glass"], MAT["trim_gloss"]] + [MAT["trim_dark"]] * 3, FK, C_EXT)
     orient_from_point(ob, INTERIOR)
     sm = ob.modifiers.new("solid", "SOLIDIFY")
     sm.thickness = THK; sm.offset = -1.0; sm.use_rim = True
-    sm.material_offset = 1; sm.material_offset_rim = 1; sm.use_even_offset = True
+    sm.material_offset = 3; sm.material_offset_rim = 3; sm.use_even_offset = True
     apply_modifiers(ob)
     shade_smooth(ob, PN.get("lid_sharp_angle_deg", BS["sharp_angle_deg"]))   # only the real ~90° rim edges stay sharp
     M = Matrix.Translation(cb(hinge_car)) @ (Matrix.Rotation(math.pi, 4, "Z") if flip_x else Matrix())
@@ -1123,8 +1276,40 @@ h_f = top_hit(0.0, LID_F_REAR)[0]
 frunk_lid = lid_object("frunk_lid", P_lid_f, tuple(h_f), flip_x=True)
 frunk_lid["test_angle_deg"] = FR["test_angle_deg"]
 hp_t = P_lid_t[P_lid_t.shape[0] // 2, 0]
-trunk_lid = lid_object("trunk_lid", P_lid_t, tuple(hp_t), flip_x=False)
-trunk_lid["test_angle_deg"] = TR["test_angle_deg"]
+# rear window on the liftgate: grid rows from the front edge (after a body-colour/gloss header) down to the
+# spoiler lip, columns inside the side margins -> exact grid-line borders, parallel to the shut line
+RW = TR["rear_window"]
+_rows_l = np.linspace(S_LID_T0, S_LID_T1, P_lid_t.shape[1])
+B_SPOIL = int(np.argmin(np.abs(_rows_l - s_at_d(SP["rear_glass_base"]["d"] - RW["bottom_setback_d"]))))
+B_GTOP = int(np.argmin(np.abs(_rows_l - (S_LID_T0 + RW["top_header"]))))
+A_M = int(round((P_lid_t.shape[0] - 1) * RW["side_margin_frac"]))
+A_T = max(A_M - RW["trim_cols"], 0)
+
+
+def lift_kind(a, b):
+    nu_ = P_lid_t.shape[0] - 1
+    inside_a = A_M <= a < nu_ - A_M
+    if B_GTOP <= b < B_SPOIL and inside_a:
+        return 1
+    if (B_GTOP - RW["trim_rows"] <= b < B_SPOIL + RW["trim_rows"]) and A_T <= a < nu_ - A_T:
+        return 2                                                # gloss-black surround of the rear window
+    return 0
+
+
+# spoiler lip: the lid surface is pushed out along its normal in a narrow ridge just below the rear window
+SPL = TR["spoiler"]
+_gu = np.gradient(P_lid_t, axis=0); _gv = np.gradient(P_lid_t, axis=1)
+_n = np.cross(_gu, _gv); _n /= np.linalg.norm(_n, axis=2, keepdims=True) + 1e-12
+_n *= np.sign(np.sum(_n * (P_lid_t - np.array([0, 2.1, 0.55])), axis=2, keepdims=True))
+_ds = _rows_l - _rows_l[B_SPOIL + RW["trim_rows"]]
+_bump = SPL["height"] * np.exp(-0.5 * ((_ds - SPL["offset"]) / SPL["sigma"]) ** 2)
+_u = np.linspace(-1, 1, P_lid_t.shape[0])
+_tf = np.clip((np.abs(_u) - SPL["fade_from"]) / (1 - SPL["fade_from"]), 0, 1)
+_fade = 1 - _tf * _tf * (3 - 2 * _tf)
+P_lid_t = P_lid_t + _n * (_bump[None, :, None] * _fade[:, None, None])
+liftgate = lid_object("liftgate", P_lid_t, tuple(hp_t), flip_x=False, face_kind=lift_kind)
+liftgate["test_angle_deg"] = TR["test_angle_deg"]
+liftgate["label"] = "Liftgate"
 B_LID_T = BVHTree.FromPolygons([tuple(p) for p in P_lid_t.reshape(-1, 3)],
                                [(a * P_lid_t.shape[1] + b, (a + 1) * P_lid_t.shape[1] + b, (a + 1) * P_lid_t.shape[1] + b + 1, a * P_lid_t.shape[1] + b + 1)
                                 for a in range(P_lid_t.shape[0] - 1) for b in range(P_lid_t.shape[1] - 1)])
@@ -1133,31 +1318,16 @@ B_REC_T = BVHTree.FromPolygons([tuple(p) for p in P_rec_t.reshape(-1, 3)],
                                 for a in range(P_rec_t.shape[0] - 1) for b in range(P_rec_t.shape[1] - 1)])
 
 # ============================================================== 2f) lights
-LS = ST["lights"]
-
-
-def radial_samples(centre, z, angles_deg, rear, n):
-    out = []
-    for a in np.linspace(math.radians(angles_deg[0]), math.radians(angles_deg[1]), n):
-        dv = (math.sin(a), math.cos(a) if rear else -math.cos(a), 0)
-        lo = ray(B0, (centre[0], centre[1], z - LS["rear_height" if rear else "front_height"] / 2), dv)
-        hi = ray(B0, (centre[0], centre[1], z + LS["rear_height" if rear else "front_height"] / 2), dv)
-        if lo and hi and rear and min(lo[0].y, hi[0].y) < D_RG + 0.01 and max(lo[0].z, hi[0].z) > BELT - 0.003:
-            continue           # never place the rear strip on the greenhouse
-        if lo and hi:      # rays start inside the body: flip normals to point outward
-            out.append(((lo[0], -lo[1]), (hi[0], -hi[1])))
-    return out
-
-
-def light_segs(samples):
+def light_segs(samples, offset=None, thickness=None):
     """samples: list of (lo_hit, hi_hit) -> band segments (two-row strip extruded outward)"""
     if len(samples) < 2:
         return None
+    off = LS["offset"] if offset is None else offset; th = LS["thickness"] if thickness is None else thickness
     V, F = [], []
     for lo, hi in samples:
         for (p, n) in (lo, hi):
-            V.append(tuple(np.array(p) + np.array(n) * LS["offset"]))
-            V.append(tuple(np.array(p) + np.array(n) * (LS["offset"] + LS["thickness"])))
+            V.append(tuple(np.array(p) + np.array(n) * off))
+            V.append(tuple(np.array(p) + np.array(n) * (off + th)))
     m = len(samples)
     q = lambda j, k: 4 * j + k        # k: 0 lo-in, 1 lo-out, 2 hi-in, 3 hi-out
     for j in range(m - 1):
@@ -1168,13 +1338,26 @@ def light_segs(samples):
     return V, F
 
 
-front_segs = []
-for sgn in (1, -1):
-    ang = [sgn * a for a in LS["front_angles_deg"]]
-    front_segs.append(light_segs(radial_samples((0, 0.75), LS["front_z"], sorted(ang), False, 50)))
-lights_front = strip_object("lights_front", [s for s in front_segs if s], MAT["light_front"])
+def multi_strip(name, layers):
+    """layers: list of (segments, material) -> one object, one material slot per layer"""
+    V, F, M, mats = [], [], [], []
+    for li, (segs, mat) in enumerate(layers):
+        mats.append(mat)
+        for sg in segs:
+            if not sg: continue
+            o = len(V); V += sg[0]; F += [tuple(i + o for i in f) for f in sg[1]]; M += [li] * len(sg[1])
+    ob = new_object(name, [cb(v) for v in V], F, mats, M)
+    recalc_outward(ob)
+    return ob
 
-rear = radial_samples((0, 3.30), LS["rear_z"], LS["rear_angles_deg"], True, 500)
+
+LF, LR = LS["front"], LS["rear"]
+fh, fi = [], []
+for sgn in (1, -1):
+    fh.append(light_segs(light_samples(LF, sgn, False)))
+    fi.append(light_segs(light_samples(LF["inner"] | {k: LF[k] for k in ("centre_d", "t", "samples") if k not in LF["inner"]}, sgn, False,
+                                       LF["inner"]["height_scale"]), LS["offset"] + LS["thickness"] * 0.5, LS["thickness"]))
+lights_front = multi_strip("lights_front", [(fh, MAT["light_housing"]), (fi, MAT["light_front"])])
 
 
 def classify(hit):
@@ -1187,20 +1370,30 @@ def classify(hit):
     return "body"
 
 
-runs, cur, cur_cls = [], [], None
-for smp in rear:
-    c = classify(smp[0]) if classify(smp[1]) == classify(smp[0]) else "gap"
-    if c != cur_cls and cur:
-        runs.append((cur_cls, cur)); cur = []
-    cur_cls = c; cur.append(smp)
-if cur:
-    runs.append((cur_cls, cur))
-lights_rear = strip_object("lights_rear", [light_segs(r) for c, r in runs if c == "body" and light_segs(r)], MAT["light_rear"])
-lid_runs = [light_segs(r) for c, r in runs if c == "lid" and light_segs(r)]
-lights_rear_lid = strip_object("lights_rear_lid", lid_runs, MAT["light_rear"])
-Mw = lights_rear_lid.matrix_world.copy()
-lights_rear_lid.parent = trunk_lid
-lights_rear_lid.matrix_parent_inverse = trunk_lid.matrix_world.inverted()
+def split_runs(samples):
+    runs, cur, cur_cls = [], [], None
+    for smp in samples:
+        c = classify(smp[0]) if classify(smp[1]) == classify(smp[0]) else "gap"
+        if c != cur_cls and cur:
+            runs.append((cur_cls, cur)); cur = []
+        cur_cls = c; cur.append(smp)
+    if cur:
+        runs.append((cur_cls, cur))
+    return runs
+
+
+LRI = LR["inner"] | {k: LR[k] for k in ("centre_d", "t", "samples") if k not in LR["inner"]}
+layers_body, layers_lid = [[], []], [[], []]
+for sgn in (1, -1):
+    for li, (spec, sc, off) in enumerate(((LR, 1.0, LS["offset"]), (LRI, LRI["height_scale"], LS["offset"] + LS["thickness"] * 0.5))):
+        for c, r in split_runs(light_samples(spec, sgn, True, sc)):
+            sg = light_segs(r, off, LS["thickness"])
+            if sg and c == "body": layers_body[li].append(sg)
+            if sg and c == "lid": layers_lid[li].append(sg)
+lights_rear = multi_strip("lights_rear", [(layers_body[0], MAT["light_rear"]), (layers_body[1], MAT["light_rear_inner"])])
+lights_rear_lid = multi_strip("lights_rear_lid", [(layers_lid[0], MAT["light_rear"]), (layers_lid[1], MAT["light_rear_inner"])])
+lights_rear_lid.parent = liftgate
+lights_rear_lid.matrix_parent_inverse = liftgate.matrix_world.inverted()
 for ob in (lights_front, lights_rear, lights_rear_lid):
     scene.collection.objects.unlink(ob); C_EXT.objects.link(ob); shade_smooth(ob)
 
@@ -1239,6 +1432,109 @@ nb = Vector((-cp_n[0], cp_n[1], cp_n[2]))
 marker.matrix_world = Matrix.Translation(cb(cp_p)) @ Vector((0, 0, 1)).rotation_difference(nb).to_matrix().to_4x4()
 marker["side"] = "car-left (x<0)"
 marker.hide_render = True                    # data marker only: never appears in renders
+
+# ============================================================== 2h) small exterior details (thin overlays on the skin)
+DT = ST["details"]
+
+
+def ring_hits(poly2d, mapper, n=64, smooth=True):
+    """closed 2-D outline -> resampled ring of (point, outward normal) hits on the pre-cut body"""
+    P = np.array(poly2d, float)
+    if np.linalg.norm(P[0] - P[-1]) > 1e-9:
+        P = np.vstack([P, P[:1]])
+    seg_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    t = np.linspace(0, seg_[-1], n, endpoint=False)
+    Q = np.stack([np.interp(t, seg_, P[:, 0]), np.interp(t, seg_, P[:, 1])], 1)
+    if smooth:
+        for k in range(2):
+            Q[:, k] = np.convolve(np.r_[Q[-2:, k], Q[:, k], Q[:2, k]], np.ones(5) / 5, mode="valid")
+    out = [mapper(*q) for q in Q]
+    return [h for h in out if h is not None]
+
+
+def plate(hits, lift, centre_hit):
+    """thin raised plate over a closed ring of hits (fan from the centre + short side wall)"""
+    V, F = [], []
+    m = len(hits)
+    c = np.array(centre_hit[0]) + np.array(centre_hit[1]) * lift
+    V.append(tuple(c))
+    for p, n in hits:
+        V.append(tuple(np.array(p) + np.array(n) * lift))
+    for p, n in hits:
+        V.append(tuple(np.array(p) + np.array(n) * 0.0002))
+    for j in range(m):
+        k = (j + 1) % m
+        F.append((0, 1 + j, 1 + k))
+        F.append((1 + j, 1 + m + j, 1 + m + k, 1 + k))
+    return V, F
+
+
+def groove_ring(hits, width, lift=0.0008):
+    V, F = [], []
+    m = len(hits)
+    for k_, (p, n) in enumerate(hits):
+        q = np.array(hits[(k_ + 1) % m][0]) - np.array(hits[k_ - 1][0])
+        sd = np.cross(np.array(n), q); sd /= np.linalg.norm(sd) + 1e-12
+        V.append(tuple(np.array(p) + np.array(n) * lift - sd * width / 2))
+        V.append(tuple(np.array(p) + np.array(n) * lift + sd * width / 2))
+    F = [(2 * k_, 2 * ((k_ + 1) % m), 2 * ((k_ + 1) % m) + 1, 2 * k_ + 1) for k_ in range(m)]
+    return V, F
+
+
+def front_hit(x, z):
+    h = ray(B0, (x, -1.0, z), (0, 1, 0))
+    return (np.array(h[0]), np.array(h[1])) if h else None
+
+
+def rear_hit(x, z):
+    h = ray(B0, (x, 5.5, z), (0, -1, 0))
+    return (np.array(h[0]), np.array(h[1])) if h else None
+
+
+det_layers = {k: [] for k in ("trim_gloss", "trim_dark", "groove", "reflector_amber", "reflector_red", "intake_mesh")}
+for sgn in (-1, 1):
+    sh = lambda d, z, s_=sgn: side_hit(s_, d, z)
+    # repeater marker on each front fender + amber side reflector at the front corner
+    for key, mat, lift in (("repeater", "trim_gloss", DT["repeater_lift"]), ("front_marker", "reflector_amber", DT["marker_lift"])):
+        poly = SFE[key]; hs = ring_hits(poly, sh, 40)
+        cen = sh(*np.mean(np.array(poly)[:-1], axis=0))
+        det_layers[mat].append(plate(hs, lift, cen))
+    # flush door handles: rounded outline groove at the traced handle box
+    for key in ("handle_front", "handle_rear"):
+        H = np.array(SFE[key]); d0_, d1_ = H[:, 0].min(), H[:, 0].max(); zc_ = float(H[:, 1].mean())
+        dc_, hd_ = (d0_ + d1_) / 2, (d1_ - d0_) / 2; hz_ = DT["handle_height"] / 2
+        outline_ = [(dc_ + hd_ * math.copysign(abs(math.cos(a)) ** 0.3, math.cos(a)) + DT["handle_slope"] * 0,
+                     zc_ + hz_ * math.copysign(abs(math.sin(a)) ** 0.3, math.sin(a))) for a in np.linspace(0, 2 * math.pi, 48, endpoint=False)]
+        det_layers["groove"].append(groove_ring(ring_hits(outline_, sh, 48, smooth=False), DT["handle_groove_width"]))
+    # small vertical slots at the front corners
+    xs_ = sgn * DT["corner_slot_x"]
+    hs = [front_hit(xs_, z) for z in np.linspace(*DT["corner_slot_z"], 12)]
+    hs = [h for h in hs if h is not None]
+    if len(hs) > 2:
+        pts = np.array([h[0] for h in hs]); N = np.array([h[1] for h in hs])
+        det_layers["trim_gloss"].append(band(pts, N, DT["corner_slot_width"] / 2, -0.003, 0.0015))
+    # rear bumper reflectors
+    hs = [rear_hit(sgn * x, DT["rear_reflector_z"]) for x in np.linspace(*DT["rear_reflector_x"], 16)]
+    hs = [h for h in hs if h is not None]
+    if len(hs) > 2:
+        pts = np.array([h[0] for h in hs]); N = np.array([h[1] for h in hs])
+        det_layers["reflector_red"].append(band(pts, N, DT["rear_reflector_h"] / 2, -0.002, 0.0015))
+# lower front intake: diagonal mesh lattice over the recessed dark band
+IM = DT["intake_mesh"]; z0_, z1_ = LB["front"]["z"]
+for dirn in (-1, 1):
+    for x0_ in np.arange(-IM["half_width"] - (z1_ - z0_) * IM["slope"], IM["half_width"] + 1e-9, IM["pitch"]):
+        pts, N = [], []
+        for z in np.linspace(z0_ + IM["margin"], z1_ - IM["margin"], 8):
+            x = x0_ + dirn * (z - z0_) * IM["slope"]
+            if abs(x) > IM["half_width"]: continue
+            h = front_hit(x, z)
+            if h is None or h[0][1] > LB["front"]["max_d"] - 0.02: continue
+            pts.append(h[0]); N.append(h[1])
+        if len(pts) > 2:
+            det_layers["intake_mesh"].append(band(np.array(pts), np.array(N), IM["bar_width"] / 2,
+                                                  -LB["inset"] - 0.001, -LB["inset"] + IM["bar_height"]))
+details = multi_strip("exterior_details", [(v, MAT[k]) for k, v in det_layers.items()])
+print("DETAILS", {k: len(v) for k, v in det_layers.items()}, "tris", tri_count(details))
 
 # ============================================================== finish body_shell
 gh_paint.data.attributes.new("gh", "INT", "POINT").data.foreach_set("value", [1] * len(gh_paint.data.vertices))
@@ -1332,7 +1628,7 @@ def relax_junction(ob):
 
 relax_junction(body)
 body.data.attributes.remove(body.data.attributes["gh"])
-join(body, [pillar_ob, groove] + well_parts)
+join(body, [pillar_ob, pillar_black_ob, groove, details] + well_parts)
 shade_smooth(body, BS["sharp_angle_deg"])
 if BS.get("weighted_normals"):
     wn = body.modifiers.new("wn", "WEIGHTED_NORMAL"); wn.keep_sharp = True
@@ -1371,6 +1667,25 @@ def rounded_rect(x0, x1, r0, r1, rc, n=6):
     return pts
 
 
+def tyre_profile(tw, r_in, r_out, n=10):
+    """closed (x, r) loop: bead at the rim, sidewall bulging to the full width low on the wall, rounded shoulder, flat tread"""
+    TP = ST["wheels"]["tyre_profile"]
+    h = r_out - r_in; rb = r_in + TP["bulge_at"] * h; rc = TP["shoulder_radius"]
+    pts = []
+    side = []                                               # one sidewall from bead to shoulder start (x >= 0 half)
+    for t in np.linspace(0, 1, n):
+        r = r_in + (r_out - rc - r_in) * t
+        u = (r - rb) / max(r_out - rc - rb, 1e-6) if r >= rb else (r - rb) / max(rb - r_in, 1e-6)
+        x = tw / 2 * (1 - TP["bead_pinch"] * max(-u, 0) ** 2 - TP["shoulder_pinch"] * max(u, 0) ** 2)
+        side.append((x, r))
+    xs = side[-1][0]
+    for k in range(n + 1):                                  # shoulder fillet into the tread
+        a = math.pi / 2 * k / n
+        side.append((xs - rc + rc * math.cos(a), r_out - rc + rc * math.sin(a)))
+    pts = side + [(-x, r) for x, r in reversed(side)]
+    return pts
+
+
 def mesh_from(name, V, F, mat, mirror_x, bevel=None):
     bm = bmesh.new()
     vs = [bm.verts.new(v) for v in V]
@@ -1398,11 +1713,11 @@ def merge_parts(parts):
     return V, F
 
 
-def spoke(alpha, r0, r1, w0, w1, x_hub, x_rim, depth):
+def spoke(alpha, r0, r1, w0, w1, x_hub, x_rim, depth, twist=0.0):
     V = []
-    for r, w, xc in ((r0, w0, x_hub), (r1, w1, x_rim)):
-        cy, cz = r * math.cos(alpha), r * math.sin(alpha)
-        ty, tz = -math.sin(alpha), math.cos(alpha)
+    for r, w, xc, al in ((r0, w0, x_hub, alpha), (r1, w1, x_rim, alpha + twist)):
+        cy, cz = r * math.cos(al), r * math.sin(al)
+        ty, tz = -math.sin(al), math.cos(al)
         for dx in (-depth / 2, depth / 2):
             for sw in (-w / 2, w / 2):
                 V.append((xc + dx, cy + ty * sw, cz + tz * sw))
@@ -1419,15 +1734,19 @@ for key in ("FL", "FR", "RL", "RR"):
     emp.empty_display_type = "CIRCLE"; emp.empty_display_size = rt
     C_EXT.objects.link(emp)
     emp.location = cb(c)
-    tyre = mesh_from("tyre_" + key, *revolve(rounded_rect(-tw / 2, tw / 2, rr_ - 0.004, rt, WS["tyre_corner_radius"], 8)), MAT["tyre"], mirror)
+    tyre = mesh_from("tyre_" + key, *revolve(tyre_profile(tw, rr_ - 0.004, rt)), MAT["tyre"], mirror)
     x_face = tw / 2 - 0.03
     rim_parts = [revolve(rounded_rect(-tw / 2 + 0.012, x_face, rr_ - 0.016, rr_ - 0.006, 0.003, 2)),           # barrel
                  revolve(rounded_rect(x_face - 0.004, x_face + 0.016, rr_ - 0.02, rr_ + 0.004, 0.006, 3)),       # outer lip
                  revolve(rounded_rect(x_face, x_face + 0.022, 0.0, WS["cap_radius"] + 0.012, 0.006, 3), 48)]    # hub + plain cap
+    tw_ = math.radians(WS.get("spoke_twist_deg", 0.0)) * (1 if key[1] == "L" else -1)
     for k in range(WS["spokes"]):
         a = 2 * math.pi * k / WS["spokes"]
         rim_parts.append(spoke(a, WS["cap_radius"], rr_ - 0.014, WS["spoke_width"][0], WS["spoke_width"][1],
-                               x_face + 0.006, x_face - 0.004, WS["spoke_depth"]))
+                               x_face + 0.006, x_face - 0.004, WS["spoke_depth"], tw_))
+    if WS.get("aero_ring"):                                       # flat outer aero ring the spokes run into
+        ar = WS["aero_ring"]
+        rim_parts.append(revolve(rounded_rect(x_face - 0.006, x_face + 0.004, ar[0], ar[1], 0.003, 2)))
     rim = mesh_from("rim_" + key, *merge_parts(rim_parts), MAT["rim"], mirror)
     xd = -0.01
     disc = mesh_from("disc_" + key, *revolve(rounded_rect(xd - WS["disc_thickness"] / 2, xd + WS["disc_thickness"] / 2, 0.075, rdisc, 0.004, 2), 64),
@@ -1458,7 +1777,7 @@ info = dict(
                recess_rear_d=REC_F_REAR, hinge=list(h_f), lid_front_d_at_x0=DFRONT[0.0],
                hole_poly=[list(map(float, p)) for p in np.concatenate([P_hole_f[:, 0], P_hole_f[-1, :], P_hole_f[::-1, -1], P_hole_f[0, ::-1]])],
                lid_poly=[list(map(float, p)) for p in np.concatenate([P_lid_f[:, 0], P_lid_f[-1, :], P_lid_f[::-1, -1], P_lid_f[0, ::-1]])]),
-    trunk=dict(hinge=list(map(float, hp_t)), hole_xlim=list(map(float, XL_hole_t)), lid_xlim=list(map(float, XL_lid_t)),
+    liftgate=dict(hinge=list(map(float, hp_t)), rear_window_rows=[B_GTOP, B_SPOIL], rear_window_cols=A_M, hole_xlim=list(map(float, XL_hole_t)), lid_xlim=list(map(float, XL_lid_t)),
                hole_s=[S_HOLE_T0, S_HOLE_T1], lid_s=[S_LID_T0, S_LID_T1],
                hole_poly=[list(map(float, p)) for p in np.concatenate([P_hole_t[:, 0], P_hole_t[-1, :], P_hole_t[::-1, -1], P_hole_t[0, ::-1]])],
                lid_poly=[list(map(float, p)) for p in np.concatenate([P_lid_t[:, 0], P_lid_t[-1, :], P_lid_t[::-1, -1], P_lid_t[0, ::-1]])]),

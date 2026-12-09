@@ -1,852 +1,1043 @@
 {
-  "_note": "All build parameters for model/scripts/build_body.py. Units = normalised car units (length 4.0). Colours are sRGB hex.",
-  "materials": {
-    "paint": {
-      "color": "#EDEDEA",
-      "metallic": 0.0,
-      "roughness": 0.34,
-      "coat": 0.35,
-      "coat_roughness": 0.18,
-      "note": "satin pearl white"
-    },
-    "glass": {
-      "color": "#15171B",
-      "metallic": 0.0,
-      "roughness": 0.04,
-      "alpha": 0.85,
-      "coat": 0.6,
-      "coat_roughness": 0.03,
-      "xray_alpha": 0.35,
-      "note": "at rest: dark glossy, ~85% opaque; xray_alpha kept for the later X-ray mode"
-    },
-    "trim_dark": {
-      "color": "#141516",
-      "metallic": 0.0,
-      "roughness": 0.6,
-      "note": "arch liners, lips, shut-line walls, lid undersides"
-    },
-    "interior_dark": {
-      "color": "#2A2B2D",
-      "metallic": 0.0,
-      "roughness": 0.8
-    },
-    "tyre": {
-      "color": "#1C1C1C",
-      "metallic": 0.0,
-      "roughness": 0.85
-    },
-    "rim": {
-      "color": "#4A4D52",
-      "metallic": 0.8,
-      "roughness": 0.35,
-      "note": "satin metal"
-    },
-    "disc": {
-      "color": "#8A8D91",
-      "metallic": 1.0,
-      "roughness": 0.4
-    },
-    "caliper": {
-      "color": "#6E7076",
-      "metallic": 0.3,
-      "roughness": 0.45
-    },
-    "light_front": {
-      "color": "#F2F2F0",
-      "metallic": 0.0,
-      "roughness": 0.2,
-      "emission": 1.5
-    },
-    "light_rear": {
-      "color": "#3A1A1A",
-      "metallic": 0.0,
-      "roughness": 0.2,
-      "emission": 0.6
-    },
-    "groove": {
-      "color": "#9A9B98",
-      "metallic": 0.0,
-      "roughness": 0.5,
-      "note": "charge-port door outline"
-    }
+ "_note": "All build parameters for model/scripts/build_body.py. Units = normalised car units (length 4.0). Colours are sRGB hex.",
+ "materials": {
+  "paint": {
+   "color": "#EDEDEA",
+   "metallic": 0.0,
+   "roughness": 0.34,
+   "coat": 0.35,
+   "coat_roughness": 0.18,
+   "note": "pearl white with clearcoat"
   },
-  "body": {
-    "superellipse_exponent": 2.6,
-    "shoulder_width_ratio": 0.93,
-    "floor_opening_width_ratio": 0.62,
-    "ring_segments": {
-      "top_arc": 28,
-      "side": 26,
-      "floor": 14
-    },
-    "station_spacing": 0.025,
-    "profile_smoothing_sigma_stations": 1.0,
-    "nose_cap_depth": 0.025,
-    "tail_cap_depth": 0.025,
-    "cabin_crown_ramp_front": 0.16,
-    "cabin_crown_ramp_rear": 0.12,
-    "floor_opening_margin_to_arch": 0.05,
-    "subdiv_levels": 0,
-    "subdiv_note": "the loft is generated directly at final density (equivalent to one subdivision of the 80-station cage) so the cabin opening and glass base stay vertex-exact",
-    "weighted_normals": true,
-    "sharp_angle_deg": 40,
-    "side_spacing_power": 1.5,
-    "section_shape": {
-      "_note": "cross-section superellipse exponents: upper half (crown/shoulder) and lower half (sides below the widest point, sill, underside); blended along d",
-      "upper": 2.6,
-      "lower": 3.8,
-      "nose_lower": 3.8,
-      "nose_blend_d": [
-        0.3,
-        0.95
-      ],
-      "tail_upper": 2.15,
-      "tail_lower": 4.4,
-      "tail_blend_d": [
-        3.3,
-        3.85
-      ],
-      "lower_tuck": {
-        "_note": "lower half pulled in toward the bottom (0 at the widest point, so plan half-width is unchanged)",
-        "nose": 0.06,
-        "mid": 0.0,
-        "tail": 0.06,
-        "power": 3.0
-      }
-    },
-    "shoulder_line": {
-      "_note": "soft feature line: above it the section is inset (relative), giving a highlight break from nose to tail",
-      "z_below_belt": 0.075,
-      "inset": 0.022,
-      "blend": 0.03
-    },
-    "lower_bands": {
-      "_note": "dark recessed bands (trim_dark) on the lower bumpers: front intake, rear diffuser",
-      "inset": 0.004,
-      "front": {
-        "z": [
-          0.18,
-          0.26
-        ],
-        "max_d": 0.3
-      },
-      "rear": {
-        "z": [
-          0.205,
-          0.275
-        ],
-        "min_d": 3.52,
-        "z_note": "0.17-0.25 requested; the tail underside rises to z 0.19-0.29 over its last 0.1, so the band sits on the lowest part of the rear face"
-      }
-    }
+  "glass": {
+   "color": "#15171B",
+   "metallic": 0.0,
+   "roughness": 0.04,
+   "alpha": 0.93,
+   "coat": 0.6,
+   "coat_roughness": 0.03,
+   "xray_alpha": 0.35,
+   "note": "at rest: dark glossy, ~93% opaque (2.4: 0.85 rendered too clear in Cycles); xray_alpha kept for the later X-ray mode"
   },
-  "greenhouse": {
-    "beltline_z": 0.76,
-    "canopy_exponent": 3.5,
-    "tumblehome": 0.17,
-    "end_blend_width": 0.06,
-    "pillar_widths": {
-      "A": 0.05,
-      "B": 0.045,
-      "C": 0.075,
-      "roof_rail": 0.035
-    },
-    "pillar_thickness": 0.004,
-    "rail_height_fraction": 0.8,
-    "b_pillar_d": 2.112,
-    "a_pillar_top_d": 1.7,
-    "c_pillar_top_d": 3.02,
-    "pillar_path_samples": 120,
-    "sail": {
-      "_note": "saloon DLO: side window ends at window_end_d; behind it the greenhouse side is a body-colour sail / C-pillar down to the rear deck",
-      "window_end_d": 3.25,
-      "upper_corner_radius": 0.11,
-      "upper_corner_frac": 0.45,
-      "lower_corner_radius": 0.025,
-      "lower_corner_frac": 0.12,
-      "rail_end_rows": 0.3
-    },
-    "grid": {
-      "_note": "resampled greenhouse grid: columns per segment (cowl fill / side / roof) so region borders are exact grid lines",
-      "fill_cols": 6,
-      "side_cols": 12,
-      "roof_cols": 20
-    },
-    "cowl": {
-      "_note": "windscreen lower edge: one symmetric curve in canopy (row, column) space; cowl strip below it is body colour",
-      "centre_d_above_base": 0.03,
-      "arch": 0.3,
-      "corner_start": 0.6,
-      "junction_relax": {
-        "_note": "Laplacian relax around the A-pillar foot (car |x|, d, z centre; ellipsoid radii)",
-        "centre": [
-          0.74,
-          0.92,
-          0.69
-        ],
-        "radius": [
-          0.14,
-          0.16,
-          0.12
-        ],
-        "iterations": 20,
-        "factor": 0.5,
-        "pin_angle_deg": 60
-      },
-      "weld_tolerance": 0.006,
-      "strip_rows_per_row": 1,
-      "blend_rows_per_row": 2
-    },
-    "pillar_end_taper_rows": 1.2
+  "trim_dark": {
+   "color": "#141516",
+   "metallic": 0.0,
+   "roughness": 0.6,
+   "note": "arch liners, lips, shut-line walls, lid undersides"
   },
-  "mirrors": {
-    "_note": "compact wing housing on a short stalk; housing tip at the reference mirror width, centred in the reference mirror box (d, z)",
-    "span": 0.125,
-    "chord_front_rear": [
-      0.05,
-      0.02
-    ],
-    "thickness": 0.07,
-    "tip_taper": 0.25,
-    "sweep_back": 0.02,
-    "rise": 0.006,
-    "stalk_root_z_above_belt": 0.004,
-    "stalk_section": [
-      0.026,
-      0.011
-    ],
-    "cast_shadow": false
+  "interior_dark": {
+   "color": "#2A2B2D",
+   "metallic": 0.0,
+   "roughness": 0.8
   },
-  "panels": {
-    "panel_gap": 0.006,
-    "lid_thickness": 0.012,
-    "lid_overlap": 0.02,
-    "recess_depth": 0.02,
-    "lip_depth": 0.03,
-    "glass_clearance": 0.003,
-    "lid_sharp_angle_deg": 65
+  "tyre": {
+   "color": "#1C1C1C",
+   "metallic": 0.0,
+   "roughness": 0.85
   },
-  "frunk": {
-    "hole_half_width": 0.596,
-    "hole_front_d": 0.38,
-    "lid_front_min_d": 0.07,
-    "lid_front_normal_z": 0.72,
-    "test_angle_deg": 55,
-    "rear_corner_radius": 0.06
+  "rim": {
+   "color": "#383B40",
+   "metallic": 0.55,
+   "roughness": 0.38,
+   "note": "dark grey satin aero wheel"
   },
-  "trunk": {
-    "hole_half_width": 0.594,
-    "hole_bottom_z": 0.6,
-    "edge_margin": 0.04,
-    "test_angle_deg": 60,
-    "projection_pivot_z": 0.55,
-    "outline_softmin": 0.035,
-    "corner_radius": 0.05,
-    "outline_smooth_samples": 22
+  "disc": {
+   "color": "#8A8D91",
+   "metallic": 1.0,
+   "roughness": 0.4
   },
-  "arches": {
-    "radius_add": 0.035,
-    "liner_inset_from_tyre": 0.03,
-    "flare_start_pad": 0.02,
-    "flare_falloff": 0.17,
-    "well_liner": true,
-    "well_min_side_normal": 0.6,
-    "well_outer_inset": 0.006
+  "caliper": {
+   "color": "#6E7076",
+   "metallic": 0.3,
+   "roughness": 0.45
   },
-  "wheels": {
-    "segments": 72,
-    "spokes": 10,
-    "spoke_width": [
-      0.045,
-      0.03
-    ],
-    "spoke_depth": 0.022,
-    "cap_radius": 0.06,
-    "disc_thickness": 0.028,
-    "caliper_size": [
-      0.07,
-      0.085,
-      0.15
-    ],
-    "tyre_corner_radius": 0.045,
-    "ground_contact": true
+  "light_front": {
+   "color": "#D9DBDD",
+   "metallic": 0.0,
+   "roughness": 0.25,
+   "emission": 1.2,
+   "note": "light-grey inner graphic"
   },
-  "lights": {
-    "front_z": 0.465,
-    "front_height": 0.022,
-    "front_angles_deg": [
-      20,
-      64
-    ],
-    "rear_z": 0.735,
-    "rear_height": 0.03,
-    "rear_angles_deg": [
-      -84,
-      84
-    ],
-    "offset": 0.003,
-    "thickness": 0.004
+  "light_rear": {
+   "color": "#3A1214",
+   "metallic": 0.0,
+   "roughness": 0.12,
+   "coat": 0.8,
+   "coat_roughness": 0.03,
+   "note": "smoked red tail-light lens"
   },
-  "charge_port": {
-    "x": -0.693,
-    "d": 3.657,
-    "z": 0.732,
-    "door_size": [
-      0.11,
-      0.085
-    ],
-    "groove_width": 0.003,
-    "belt_clearance": 0.012
+  "groove": {
+   "color": "#9A9B98",
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "note": "charge-port door outline"
   },
-  "triangle_budgets": {
-    "body_shell": 60000,
-    "wheels_total": 60000,
-    "stage_total": 150000
+  "trim_gloss": {
+   "color": "#0C0D0E",
+   "metallic": 0.0,
+   "roughness": 0.12,
+   "coat": 0.6,
+   "coat_roughness": 0.05,
+   "note": "gloss-black window surrounds, B-pillars, divider, rocker, mirror bases, repeaters"
   },
-  "cabin_backdrop": {
-    "_note": "temporary dark tub (replaced by the real cabin in Stage 2.2)",
-    "front_d_offset": 0.015,
-    "rear_d_offset": 0.015,
-    "side_inset": 0.03,
-    "floor_lift": 0.02,
-    "top_below_belt": 0.012,
-    "well_clearance": 0.012
+  "light_housing": {
+   "color": "#1B1D21",
+   "metallic": 0.2,
+   "roughness": 0.15,
+   "coat": 0.8,
+   "coat_roughness": 0.03,
+   "note": "dark headlight housing"
   },
-  "review": {
-    "_note": "render-only settings used by review_body.py (energies tuned at the 64-sample review renders; EEVEE brightens with sample count)",
-    "light_cutoff_distance": 15.0,
-    "lights": {
-      "key": 17,
-      "fill": 6,
-      "top": 9,
-      "rim": 5
-    },
-    "env_strength": 0.22,
-    "shadow_pool": "1024",
-    "xray": {
-      "_note": "X-ray renders only (01, 06, 07, 08). Alpha = materials.glass.xray_alpha.",
-      "transparent": [
-        "body_shell",
-        "glass",
-        "frunk_lid",
-        "trunk_lid",
-        "mirrors",
-        "frunk_tub",
-        "trunk_tub",
-        "sub_trunk",
-        "sub_trunk_lid",
-        "@CABIN",
-        "undertray_front",
-        "undertray_rear"
-      ],
-      "highlight": [
-        "battery_pack",
-        "motor_front",
-        "motor_rear",
-        "heat_pump",
-        "hv_cable_body",
-        "hv_cable_skateboard"
-      ],
-      "highlight_emission": 0.3,
-      "samples": 32,
-      "resolution": [
-        1600,
-        1000
-      ],
-      "hidden_check_resolution": [
-        240,
-        150
-      ]
-    },
-    "stage": "2.3"
+  "light_rear_inner": {
+   "color": "#B8231F",
+   "metallic": 0.0,
+   "roughness": 0.3,
+   "emission": 0.8
   },
-  "systems": {
-    "_note": "system colours (Stage 2.2): every new part has its own material mat_<part> tinted from these, satin",
-    "battery": "#2F6BFF",
-    "drive": "#F59E0B",
-    "storage": "#22A06B",
-    "thermal": "#14B8A6",
-    "structure": "#3A3D42",
-    "cabin": "#CFCFCB",
-    "hv_cable": "#F97316",
-    "body": "#EDEDEA",
-    "cabin_dark": "#3A3B3E",
-    "satin_roughness": 0.45,
-    "inner_lighten": 0.25
+  "reflector_amber": {
+   "color": "#C86A12",
+   "metallic": 0.0,
+   "roughness": 0.3
   },
-  "drive_side": "left",
-  "internals": {
-    "_note": "Stage 2.2 internal parts, car frame (x right+, d back from nose, z up); outer dimensions unless noted",
-    "bevel": 0.015,
-    "clearance": 0.01,
-    "battery_pack": {
-      "d": [
-        1.045,
-        2.734
-      ],
-      "z": [
-        0.137,
-        0.27
-      ],
-      "end_inset": 0.006,
-      "floor_edge_clearance": 0.01,
-      "module_rows": 6,
-      "module_cols": 4,
-      "module_height": 0.008,
-      "module_gap": 0.03,
-      "connectors": {
-        "x": [
-          -0.16,
-          0.16
-        ],
-        "size": [
-          0.09,
-          0.04,
-          0.06
-        ],
-        "z": 0.2
-      },
-      "z_note": "z[0] 0.137 = body underside minimum (requested); the pack bottom follows the sill's inner edge (z 0.157 front -> 0.172 rear) so no strip shows below the sill in side views; spec said 0.130",
-      "bottom_follows_sill_edge": true,
-      "bottom_vs_sill_edge": 0.0
-    },
-    "skateboard_frame": {
-      "rail_d": [
-        0.95,
-        2.85
-      ],
-      "rail_x": [
-        0.505,
-        0.555
-      ],
-      "rail_z": [
-        0.182,
-        0.262
-      ],
-      "front_cross": {
-        "d": [
-          0.88,
-          0.95
-        ],
-        "z": [
-          0.17,
-          0.24
-        ]
-      },
-      "rear_cross": {
-        "d": [
-          2.85,
-          2.92
-        ],
-        "z": [
-          0.18,
-          0.24
-        ]
-      },
-      "cradle_x": [
-        0.27,
-        0.32
-      ],
-      "cradle_z": [
-        0.155,
-        0.205
-      ],
-      "front_cradle_d": [
-        0.56,
-        0.88
-      ],
-      "rear_cradle_d": [
-        2.92,
-        3.3
-      ],
-      "rear_cradle_z": [
-        0.18,
-        0.23
-      ]
-    },
-    "suspension": {
-      "knuckle_x": 0.64,
-      "lower_in": [
-        0.33,
-        0.06,
-        0.19
-      ],
-      "lower_out_z": 0.2,
-      "upper_in": [
-        0.4,
-        0.1,
-        0.42
-      ],
-      "upper_out_z": 0.4,
-      "coil_x": 0.5,
-      "coil_d_off": 0.14,
-      "coil_z": [
-        0.21,
-        0.48
-      ],
-      "coil_r": 0.032,
-      "link_r": 0.014,
-      "lower_z_rear": 0.215
-    },
-    "motor_front": {
-      "d": 0.6709,
-      "z": 0.289,
-      "r": 0.11,
-      "length": 0.3,
-      "gearbox": [
-        0.1,
-        0.16,
-        0.2
-      ],
-      "inverter": [
-        0.26,
-        0.18,
-        0.06
-      ],
-      "top_max": 0.48,
-      "inverter_d_offset": -0.02
-    },
-    "motor_rear": {
-      "d": 3.1081,
-      "z": 0.289,
-      "r": 0.12,
-      "length": 0.32,
-      "gearbox": [
-        0.1,
-        0.17,
-        0.21
-      ],
-      "inverter": [
-        0.28,
-        0.19,
-        0.06
-      ],
-      "top_max": 0.48,
-      "inverter_d_offset": 0.0
-    },
-    "halfshaft_r": 0.016,
-    "hv_cable": {
-      "r": 0.012,
-      "joint": [
-        -0.5,
-        3.46,
-        0.31
-      ],
-      "plug": {
-        "r": 0.02,
-        "len": 0.025,
-        "gap": 0.002
-      },
-      "path_body": [
-        [
-          -0.64,
-          3.645,
-          0.715
-        ],
-        [
-          -0.6,
-          3.6,
-          0.6
-        ],
-        [
-          -0.585,
-          3.55,
-          0.45
-        ],
-        [
-          -0.52,
-          3.475,
-          0.37
-        ],
-        [
-          -0.5,
-          3.46,
-          0.345
-        ],
-        [
-          -0.5,
-          3.46,
-          0.335
-        ]
-      ],
-      "path_skateboard": [
-        [
-          -0.5,
-          3.46,
-          0.285
-        ],
-        [
-          -0.5,
-          3.46,
-          0.275
-        ],
-        [
-          -0.5,
-          3.42,
-          0.262
-        ],
-        [
-          -0.5,
-          3.33,
-          0.26
-        ],
-        [
-          -0.42,
-          3.22,
-          0.255
-        ],
-        [
-          -0.42,
-          2.95,
-          0.255
-        ],
-        [
-          -0.33,
-          2.78,
-          0.22
-        ],
-        [
-          -0.3,
-          2.728,
-          0.21
-        ]
-      ],
-      "_note": "split at a vertical plug (joint z 0.31): hv_cable_body (BODY) lifts straight off hv_cable_skateboard (SKATEBOARD)"
-    },
-    "frunk_tub": {
-      "deep": {
-        "d": [
-          0.39,
-          0.55
-        ],
-        "x": 0.48,
-        "floor_z": 0.2
-      },
-      "shelf": {
-        "d": [
-          0.55,
-          0.74
-        ],
-        "x": 0.555,
-        "x_note": "spec 0.58: the front wheel-well liners sit at |x| 0.565 under the whole hole, so the shelf is held to 0.555",
-        "floor_z": 0.52
-      },
-      "wall": 0.01,
-      "corner_r": 0.03,
-      "rim_below_hole": 0.03,
-      "lip_width": 0.01,
-      "lip_below_skin": 0.005,
-      "flange_clear": 0.014,
-      "flange_drop": 0.016
-    },
-    "heat_pump": {
-      "d": [
-        0.75,
-        0.83
-      ],
-      "x": 0.24,
-      "z": [
-        0.44,
-        0.66
-      ],
-      "pipe_r": 0.012,
-      "note": "newer cars only"
-    },
-    "trunk_tub": {
-      "d": [
-        2.99,
-        3.92
-      ],
-      "x": 0.55,
-      "x_note": "spec 0.58: rear wheel-well liners at |x| 0.564",
-      "floor_z": 0.52,
-      "wall": 0.01,
-      "corner_r": 0.03,
-      "ceiling_below_skin": 0.02,
-      "lip_width": 0.01,
-      "lip_below_skin": 0.005,
-      "rear_corner_r": 0.15,
-      "shelf_below_hole": 0.03,
-      "flange_clear": 0.012,
-      "flange_drop": 0.016,
-      "wall_inset": 0.025,
-      "_shape_note": "walls hang 0.025 inside the opening outline (shelf edge ahead of the hole, hole edge behind), floor z 0.52; d range follows the opening (front 2.99, rear = tail)"
-    },
-    "sub_trunk": {
-      "d": [
-        3.36,
-        3.82
-      ],
-      "x": 0.45,
-      "floor_z": 0.27,
-      "wall": 0.01,
-      "corner_r": 0.03,
-      "lid_thickness": 0.012,
-      "lid_overlap": 0.01,
-      "lip_width": 0.015,
-      "lid_open_deg": 40,
-      "lid_open_note": "max flip for the review render; the parcel shelf above the well limits it"
-    },
-    "steep_lid_nz": 0.5,
-    "steep_rim_inset": -0.008,
-    "undertray": {
-      "color": "#2A2B2D",
-      "split_d": 1.9,
-      "ray_dist": 1.5,
-      "corner_pull": 0.05,
-      "grow_rings": 0,
-      "grow_max_z": 0.45,
-      "_note": "body_shell faces with a skateboard part directly above them stay with the skateboard (lift-clean exploded view)",
-      "max_iter": 8,
-      "min_gap": 0.002,
-      "sweep_step": 0.0125,
-      "sweep_steps": 48
-    }
+  "reflector_red": {
+   "color": "#6E1512",
+   "metallic": 0.0,
+   "roughness": 0.3
   },
-  "cabin": {
-    "_note": "Stage 2.2 cabin (lifts with the body)",
-    "floor": {
-      "z": [
-        0.27,
-        0.285
-      ],
-      "d": [
-        0.95,
-        2.85
-      ],
-      "side_clearance": 0.015
-    },
-    "seat_front": {
-      "h_point": [
-        0.357,
-        1.848,
-        0.444
-      ],
-      "width": 0.5,
-      "cushion_d": [
-        1.38,
-        1.93
-      ],
-      "cushion_z": [
-        0.3,
-        0.43
-      ],
-      "back_bottom": [
-        1.93,
-        0.37
-      ],
-      "back_top": [
-        2.1,
-        0.9
-      ],
-      "back_thickness": 0.1,
-      "headrest": [
-        0.26,
-        0.16,
-        0.07
-      ],
-      "pedestal_z": 0.285
-    },
-    "seat_rear": {
-      "h_point": [
-        0.0,
-        2.6016,
-        0.4803
-      ],
-      "half_width": 0.6,
-      "cushion_d": [
-        2.2,
-        2.68
-      ],
-      "cushion_z": [
-        0.31,
-        0.46
-      ],
-      "back_bottom": [
-        2.68,
-        0.4
-      ],
-      "back_top": [
-        2.85,
-        0.87
-      ],
-      "back_thickness": 0.08,
-      "headrests_x": [
-        -0.38,
-        0.0,
-        0.38
-      ],
-      "headrest": [
-        0.2,
-        0.13,
-        0.07
-      ],
-      "back_half_width": 0.55
-    },
-    "dash": {
-      "d": [
-        0.9,
-        1.42
-      ],
-      "z": [
-        0.6,
-        0.8
-      ],
-      "half_width": 0.7
-    },
-    "steering_wheel": {
-      "centre": [
-        0.357,
-        1.52,
-        0.79
-      ],
-      "tilt_deg": 24,
-      "ring_r": 0.17,
-      "tube_r": 0.016,
-      "hub_r": 0.05
-    },
-    "door_inner": {
-      "d": [
-        1.12,
-        3.68
-      ],
-      "z_floor": 0.29,
-      "inset": 0.02,
-      "thickness": 0.008,
-      "sill_ledge": 0.06
-    },
-    "parcel_shelf": {
-      "d0": 2.97,
-      "below_hole_edge": 0.03,
-      "thickness": 0.01,
-      "side_clearance": 0.03,
-      "max_half_width": 0.7
-    }
-  },
-  "metadata": {
-    "_note": "explode offsets in car frame [x,d,z]",
-    "body": [
-      0,
-      0,
-      0.9
-    ],
-    "cabin": [
-      0,
-      0,
-      0.55
-    ],
-    "motor": 0.15,
-    "wheel": 0.12
-  },
-  "export": {
-    "draco": {
-      "level": 7,
-      "position_bits": 14,
-      "normal_bits": 10,
-      "texcoord_bits": 12,
-      "color_bits": 10,
-      "generic_bits": 12
-    },
-    "_note": "Draco quantisation: 14-bit positions (~0.3 mm on a 4 m car) keeps the split seams (body/undertray, lids) closed"
+  "intake_mesh": {
+   "color": "#2C2E31",
+   "metallic": 0.0,
+   "roughness": 0.5
   }
+ },
+ "body": {
+  "superellipse_exponent": 2.6,
+  "shoulder_width_ratio": 0.93,
+  "floor_opening_width_ratio": 0.62,
+  "ring_segments": {
+   "top_arc": 28,
+   "side": 26,
+   "floor": 14
+  },
+  "station_spacing": 0.025,
+  "profile_smoothing_sigma_stations": 1.0,
+  "nose_cap_depth": 0.025,
+  "tail_cap_depth": 0.025,
+  "cabin_crown_ramp_front": 0.16,
+  "cabin_crown_ramp_rear": 0.12,
+  "floor_opening_margin_to_arch": 0.05,
+  "subdiv_levels": 0,
+  "subdiv_note": "the loft is generated directly at final density (equivalent to one subdivision of the 80-station cage) so the cabin opening and glass base stay vertex-exact",
+  "weighted_normals": true,
+  "sharp_angle_deg": 40,
+  "side_spacing_power": 1.5,
+  "section_shape": {
+   "_note": "cross-section superellipse exponents: upper half (crown/shoulder) and lower half (sides below the widest point, sill, underside); blended along d",
+   "upper": 2.8,
+   "lower": 5.5,
+   "nose_lower": 5.0,
+   "nose_blend_d": [
+    0.3,
+    0.95
+   ],
+   "tail_upper": 2.6,
+   "tail_lower": 5.0,
+   "tail_blend_d": [
+    3.3,
+    3.85
+   ],
+   "lower_tuck": {
+    "_note": "lower half pulled in toward the bottom (0 at the widest point, so plan half-width is unchanged)",
+    "nose": 0.03,
+    "mid": 0.0,
+    "tail": 0.03,
+    "power": 3.0
+   }
+  },
+  "shoulder_line": {
+   "_note": "soft feature line: above it the section is inset (relative), giving a highlight break from nose to tail",
+   "z_below_belt": 0.075,
+   "inset": 0.022,
+   "blend": 0.03
+  },
+  "lower_bands": {
+   "_note": "dark recessed bands (trim_dark) on the lower bumpers: front intake, rear diffuser",
+   "inset": 0.004,
+   "front": {
+    "z": [
+     0.205,
+     0.285
+    ],
+    "max_d": 0.32
+   },
+   "rear": {
+    "z": [
+     0.275,
+     0.355
+    ],
+    "min_d": 3.7,
+    "z_note": "black diffuser band on the lowest part of the rear bumper face"
+   }
+  },
+  "sill_drop": {
+   "_note": "centreline bottom lowered between the arches so the visible sill edge meets the traced outline and the floor edge reaches the manual ground clearance",
+   "amount": 0.02,
+   "blend": 0.12
+  }
+ },
+ "greenhouse": {
+  "canopy_exponent": 3.5,
+  "tumblehome": 0.17,
+  "end_blend_width": 0.06,
+  "pillar_widths": {
+   "A": 0.05,
+   "B": 0.07,
+   "C": 0.035,
+   "roof_rail": 0.035,
+   "C_divider": 0.022
+  },
+  "pillar_thickness": 0.004,
+  "rail_height_fraction": 0.93,
+  "a_pillar_top_d": 1.74,
+  "pillar_path_samples": 120,
+  "sail": {
+   "_note": "crossover DLO: front door glass + rear door glass + fixed quarter window, outline traced; gloss-black surround of trim_width",
+   "trim_width": 0.014,
+   "tip_refine_d": 0.25,
+   "rail_end_rows": 0.3
+  },
+  "grid": {
+   "_note": "resampled greenhouse grid: columns per segment (cowl fill / side / roof) so region borders are exact grid lines",
+   "fill_cols": 6,
+   "side_cols": 12,
+   "roof_cols": 20,
+   "trim_cols": 1
+  },
+  "cowl": {
+   "_note": "windscreen lower edge: one symmetric curve in canopy (row, column) space; cowl strip below it is body colour",
+   "centre_d_above_base": 0.03,
+   "arch": 0.3,
+   "corner_start": 0.6,
+   "junction_relax": {
+    "_note": "Laplacian relax around the A-pillar foot (car |x|, d, z centre; ellipsoid radii)",
+    "centre": [
+     0.74,
+     0.92,
+     0.69
+    ],
+    "radius": [
+     0.14,
+     0.16,
+     0.12
+    ],
+    "iterations": 20,
+    "factor": 0.5,
+    "pin_angle_deg": 60
+   },
+   "weld_tolerance": 0.006,
+   "strip_rows_per_row": 1,
+   "blend_rows_per_row": 2
+  },
+  "pillar_end_taper_rows": 1.2,
+  "_note_2_4": "beltline, B-pillar, C divider and quarter-window tip come from reference_y.json (traced DLO)"
+ },
+ "mirrors": {
+  "_note": "compact wing housing on a short stalk; housing tip at the reference mirror width, centred in the reference mirror box (d, z)",
+  "span": 0.115,
+  "chord_front_rear": [
+   0.075,
+   0.03
+  ],
+  "thickness": 0.085,
+  "tip_taper": 0.25,
+  "sweep_back": 0.02,
+  "rise": 0.006,
+  "stalk_root_z_above_belt": 0.004,
+  "stalk_section": [
+   0.034,
+   0.016
+  ],
+  "cast_shadow": false
+ },
+ "panels": {
+  "panel_gap": 0.006,
+  "lid_thickness": 0.012,
+  "lid_overlap": 0.02,
+  "recess_depth": 0.02,
+  "lip_depth": 0.03,
+  "glass_clearance": 0.003,
+  "lid_sharp_angle_deg": 65
+ },
+ "frunk": {
+  "hole_half_width": 0.596,
+  "hole_front_d": 0.38,
+  "lid_front_min_d": 0.07,
+  "lid_front_normal_z": 0.86,
+  "test_angle_deg": 55,
+  "rear_corner_radius": 0.06,
+  "light_clearance": 0.008,
+  "light_fade_x": 0.04
+ },
+ "liftgate": {
+  "hole_half_width": 0.594,
+  "hole_bottom_z": 0.7,
+  "edge_margin": 0.04,
+  "test_angle_deg": 75,
+  "projection_pivot_z": 0.7,
+  "outline_softmin": 0.035,
+  "corner_radius": 0.07,
+  "outline_smooth_samples": 22,
+  "_note": "2.4: one-piece liftgate incl. the rear window, hinged at the roof rear edge (local X, + opens up)",
+  "rear_window": {
+   "_note": "grid rows/cols of the liftgate surface: glass between a short header and the spoiler, gloss-black surround",
+   "top_header": 0.02,
+   "bottom_setback_d": 0.035,
+   "side_margin_frac": 0.09,
+   "trim_cols": 1,
+   "trim_rows": 1
+  },
+  "spoiler": {
+   "height": 0.016,
+   "sigma": 0.012,
+   "offset": 0.012,
+   "fade_from": 0.86
+  },
+  "edge_normal_x": 0.35,
+  "recess_depth": 0.02,
+  "recess_note": "recess floor offset along the true surface normal (no half-normal smoothing): the liftgate corners sit on strongly curved surface",
+  "recess_floor_half_normal": false
+ },
+ "arches": {
+  "radius_add": 0.075,
+  "liner_inset_from_tyre": 0.03,
+  "flare_start_pad": 0.02,
+  "flare_falloff": 0.17,
+  "well_liner": true,
+  "well_min_side_normal": 0.6,
+  "well_outer_inset": 0.006
+ },
+ "wheels": {
+  "segments": 72,
+  "spokes": 14,
+  "spoke_width": [
+   0.026,
+   0.02
+  ],
+  "spoke_depth": 0.02,
+  "cap_radius": 0.055,
+  "disc_thickness": 0.028,
+  "caliper_size": [
+   0.07,
+   0.085,
+   0.15
+  ],
+  "tyre_corner_radius": 0.045,
+  "ground_contact": true,
+  "spoke_twist_deg": 7.0,
+  "aero_ring": [
+   0.165,
+   0.19
+  ],
+  "_note": "generic 19-inch-style multi-spoke aero wheel, plain centre cap",
+  "tyre_profile": {
+   "bulge_at": 0.35,
+   "bead_pinch": 0.12,
+   "shoulder_pinch": 0.05,
+   "shoulder_radius": 0.035
+  }
+ },
+ "lights": {
+  "_note": "swept strips cast from a centreline point; z / height piecewise linear along t (0 inner end, 1 outer end); inner graphic sits proud of the housing",
+  "offset": 0.002,
+  "thickness": 0.004,
+  "front": {
+   "centre_d": 0.75,
+   "angles_deg": [
+    30,
+    64
+   ],
+   "samples": 60,
+   "t": [
+    0,
+    0.6,
+    1
+   ],
+   "z": [
+    0.64,
+    0.66,
+    0.7
+   ],
+   "h": [
+    0.055,
+    0.05,
+    0.03
+   ],
+   "inner": {
+    "height_scale": 0.32,
+    "angles_deg": [
+     32,
+     62
+    ],
+    "z": [
+     0.645,
+     0.665,
+     0.702
+    ],
+    "h": [
+     0.055,
+     0.05,
+     0.03
+    ]
+   }
+  },
+  "rear": {
+   "centre_d": 3.0,
+   "angles_deg": [
+    23,
+    56
+   ],
+   "samples": 90,
+   "t": [
+    0,
+    0.55,
+    1
+   ],
+   "z": [
+    0.885,
+    0.875,
+    0.915
+   ],
+   "h": [
+    0.05,
+    0.1,
+    0.02
+   ],
+   "inner": {
+    "height_scale": 0.3,
+    "angles_deg": [
+     24,
+     54
+    ],
+    "z": [
+     0.89,
+     0.88,
+     0.912
+    ],
+    "h": [
+     0.05,
+     0.1,
+     0.02
+    ]
+   }
+  }
+ },
+ "charge_port": {
+  "x": -0.693,
+  "d": 3.657,
+  "z": 0.732,
+  "door_size": [
+   0.11,
+   0.085
+  ],
+  "groove_width": 0.003,
+  "belt_clearance": 0.012
+ },
+ "triangle_budgets": {
+  "body_shell": 60000,
+  "wheels_total": 60000,
+  "stage_total": 150000,
+  "_note_2_4": "Stage 2.4: body+glass+lids+lights+mirrors <= 110k, wheels <= 60k, whole car <= 240k"
+ },
+ "cabin_backdrop": {
+  "_note": "temporary dark tub (replaced by the real cabin in Stage 2.2)",
+  "front_d_offset": 0.015,
+  "rear_d_offset": 0.015,
+  "side_inset": 0.03,
+  "floor_lift": 0.02,
+  "top_below_belt": 0.012,
+  "well_clearance": 0.012
+ },
+ "review": {
+  "_note": "render-only settings used by review_body.py (energies tuned at the 64-sample review renders; EEVEE brightens with sample count)",
+  "light_cutoff_distance": 15.0,
+  "lights": {
+   "key": 17,
+   "fill": 6,
+   "top": 9,
+   "rim": 5
+  },
+  "env_strength": 0.22,
+  "shadow_pool": "1024",
+  "xray": {
+   "_note": "X-ray renders only (01, 06, 07, 08). Alpha = materials.glass.xray_alpha.",
+   "transparent": [
+    "body_shell",
+    "glass",
+    "frunk_lid",
+    "liftgate",
+    "mirrors",
+    "frunk_tub",
+    "trunk_tub",
+    "sub_trunk",
+    "sub_trunk_lid",
+    "@CABIN",
+    "undertray_front",
+    "undertray_rear"
+   ],
+   "highlight": [
+    "battery_pack",
+    "motor_front",
+    "motor_rear",
+    "heat_pump",
+    "hv_cable_body",
+    "hv_cable_skateboard"
+   ],
+   "highlight_emission": 0.3,
+   "samples": 32,
+   "resolution": [
+    1600,
+    1000
+   ],
+   "hidden_check_resolution": [
+    240,
+    150
+   ]
+  },
+  "stage": "2.4"
+ },
+ "systems": {
+  "_note": "system colours (Stage 2.2): every new part has its own material mat_<part> tinted from these, satin",
+  "battery": "#2F6BFF",
+  "drive": "#F59E0B",
+  "storage": "#22A06B",
+  "thermal": "#14B8A6",
+  "structure": "#3A3D42",
+  "cabin": "#CFCFCB",
+  "hv_cable": "#F97316",
+  "body": "#EDEDEA",
+  "cabin_dark": "#3A3B3E",
+  "satin_roughness": 0.45,
+  "inner_lighten": 0.25
+ },
+ "drive_side": "left",
+ "internals": {
+  "_note": "Stage 2.4: internal parts in the car frame. Positions are expressions of body anchors resolved at build time (FA/RA axle d, AXZ axle height, F0/F1 floor-opening d, ZU traced sill underside z, GC manual ground clearance, ZBF/ZBR highest underside under the frunk well / sub-trunk, XIN arch-liner x, XFE floor-opening half-width, XTI tyre inner x, DWS windscreen base d, DHG liftgate hinge d, HTB liftgate opening bottom z, BELT, BD B-pillar d, DCF front door cut d, CPX/CPD/CPZ charge port, HFR/HFRR frunk hole d, TAIL 4.0, FLZ cabin floor z, SEATZ seat base z); offsets keep the 2.2 layout relative to those anchors",
+  "bevel": 0.015,
+  "clearance": 0.01,
+  "battery_pack": {
+   "d": [
+    "F0",
+    "F1"
+   ],
+   "z": [
+    "GC",
+    "ZU+0.133"
+   ],
+   "end_inset": 0.006,
+   "floor_edge_clearance": 0.01,
+   "module_rows": 6,
+   "module_cols": 4,
+   "module_height": 0.008,
+   "module_gap": 0.03,
+   "connectors": {
+    "x": [
+     -0.16,
+     0.16
+    ],
+    "size": [
+     0.09,
+     0.04,
+     0.06
+    ],
+    "z": "ZU+0.063"
+   },
+   "z_note": "bottom follows the sill's inner (floor-opening) edge, never below the manual ground clearance GC, so no strip shows below the sill; top = cabin floor",
+   "bottom_follows_sill_edge": true,
+   "bottom_vs_sill_edge": 0.0,
+   "height": 0.133
+  },
+  "skateboard_frame": {
+   "rail_d": [
+    "F0-0.04",
+    "F1+0.06"
+   ],
+   "rail_x": [
+    "XFE+0.002",
+    "XFE+0.047"
+   ],
+   "rail_z": [
+    "ZU+0.045",
+    "ZU+0.125"
+   ],
+   "front_cross": {
+    "d": [
+     "F0-0.11",
+     "F0-0.04"
+    ],
+    "z": [
+     "ZU+0.033",
+     "ZU+0.103"
+    ]
+   },
+   "rear_cross": {
+    "d": [
+     "F1+0.06",
+     "F1+0.13"
+    ],
+    "z": [
+     "ZU+0.043",
+     "ZU+0.103"
+    ]
+   },
+   "cradle_x": [
+    0.27,
+    0.32
+   ],
+   "cradle_z": [
+    "ZU+0.018",
+    "ZU+0.068"
+   ],
+   "front_cradle_d": [
+    "FA-0.111",
+    "F0-0.11"
+   ],
+   "rear_cradle_d": [
+    "F1+0.13",
+    "RA+0.192"
+   ],
+   "rear_cradle_z": [
+    "ZU+0.043",
+    "ZU+0.093"
+   ],
+   "_note": "2.4: rails and cross members end outside the (larger) wheel-arch openings, so they stay hidden in side views"
+  },
+  "suspension": {
+   "knuckle_x": "XTI+0.0437",
+   "lower_in": [
+    0.33,
+    0.06,
+    "ZU+0.053"
+   ],
+   "lower_out_z": "AXZ-0.089",
+   "upper_in": [
+    0.4,
+    0.1,
+    "AXZ+0.131"
+   ],
+   "upper_out_z": "AXZ+0.111",
+   "coil_x": "XTI-0.0963",
+   "coil_d_off": 0.14,
+   "coil_z": [
+    "AXZ-0.079",
+    "AXZ+0.191"
+   ],
+   "coil_r": 0.032,
+   "link_r": 0.014,
+   "lower_z_rear": "AXZ-0.074"
+  },
+  "motor_front": {
+   "d": "FA",
+   "z": "AXZ",
+   "r": 0.11,
+   "length": 0.3,
+   "gearbox": [
+    0.1,
+    0.16,
+    0.2
+   ],
+   "inverter": [
+    0.26,
+    0.18,
+    0.06
+   ],
+   "top_max": "AXZ+0.191",
+   "inverter_d_offset": -0.02
+  },
+  "motor_rear": {
+   "d": "RA",
+   "z": "AXZ",
+   "r": 0.12,
+   "length": 0.32,
+   "gearbox": [
+    0.1,
+    0.17,
+    0.21
+   ],
+   "inverter": [
+    0.28,
+    0.19,
+    0.06
+   ],
+   "top_max": "AXZ+0.191",
+   "inverter_d_offset": 0.0
+  },
+  "halfshaft_r": 0.016,
+  "hv_cable": {
+   "r": 0.012,
+   "joint": [
+    -0.5,
+    "RA+0.352",
+    "AXZ+0.021"
+   ],
+   "plug": {
+    "r": 0.02,
+    "len": 0.025,
+    "gap": 0.002
+   },
+   "path_body": [
+    [
+     "CPX+0.0466",
+     "CPD-0.012",
+     "CPZ-0.017"
+    ],
+    [
+     -0.6,
+     "CPD-0.057",
+     "CPZ-0.132"
+    ],
+    [
+     -0.585,
+     "RA+0.442",
+     "AXZ+0.161"
+    ],
+    [
+     -0.52,
+     "RA+0.367",
+     "AXZ+0.081"
+    ],
+    [
+     -0.5,
+     "RA+0.352",
+     "AXZ+0.056"
+    ],
+    [
+     -0.5,
+     "RA+0.352",
+     "AXZ+0.046"
+    ]
+   ],
+   "path_skateboard": [
+    [
+     -0.5,
+     "RA+0.352",
+     "AXZ-0.004"
+    ],
+    [
+     -0.5,
+     "RA+0.352",
+     "AXZ-0.014"
+    ],
+    [
+     -0.5,
+     "RA+0.312",
+     "ZU+0.125"
+    ],
+    [
+     -0.5,
+     "RA+0.222",
+     "ZU+0.123"
+    ],
+    [
+     -0.42,
+     "RA+0.112",
+     "ZU+0.118"
+    ],
+    [
+     -0.42,
+     "RA-0.158",
+     "ZU+0.118"
+    ],
+    [
+     -0.33,
+     "F1+0.046",
+     "ZU+0.083"
+    ],
+    [
+     -0.3,
+     "F1-0.006",
+     "ZU+0.073"
+    ]
+   ],
+   "_note": "port (left rear quarter) -> rear edge of the battery; split at a vertical plug: hv_cable_body (BODY) lifts straight off hv_cable_skateboard (SKATEBOARD)"
+  },
+  "frunk_tub": {
+   "deep": {
+    "d": [
+     "HFR+0.01",
+     "FA-0.121"
+    ],
+    "x": "XIN-0.0863",
+    "floor_z": "ZBF+0.025"
+   },
+   "shelf": {
+    "d": [
+     "FA-0.121",
+     "HFRR-0.0695"
+    ],
+    "x": "XIN-0.0113",
+    "x_note": "held inside the front wheel-well liners",
+    "floor_z": "AXZ+0.231"
+   },
+   "wall": 0.01,
+   "corner_r": 0.03,
+   "rim_below_hole": 0.03,
+   "lip_width": 0.01,
+   "lip_below_skin": 0.005,
+   "flange_clear": 0.014,
+   "flange_drop": 0.016
+  },
+  "heat_pump": {
+   "d": [
+    "HFRR-0.06",
+    "HFRR+0.02"
+   ],
+   "x": 0.24,
+   "z": [
+    "AXZ+0.151",
+    "AXZ+0.371"
+   ],
+   "pipe_r": 0.012,
+   "note": "newer cars only"
+  },
+  "trunk_tub": {
+   "d": [
+    "RA-0.118",
+    "TAIL-0.08"
+   ],
+   "x": "XIN-0.016",
+   "floor_z": "AXZ+0.231",
+   "wall": 0.01,
+   "corner_r": 0.03,
+   "lip_width": 0.01,
+   "lip_below_skin": 0.005,
+   "rear_corner_r": 0.15,
+   "flange_clear": 0.012,
+   "flange_drop": 0.016,
+   "wall_inset": 0.025,
+   "top_below_opening": 0.012,
+   "_shape_note": "2.4 cargo tub under the liftgate: open top at the liftgate opening's bottom edge (rear wall rim under the lid edge), side/front walls up to the same height, floor above the rear motor"
+  },
+  "sub_trunk": {
+   "d": [
+    "RA+0.252",
+    "TAIL-0.18"
+   ],
+   "x": 0.45,
+   "floor_z": "ZBR+0.025",
+   "wall": 0.01,
+   "corner_r": 0.03,
+   "lid_thickness": 0.012,
+   "lid_overlap": 0.01,
+   "lip_width": 0.015,
+   "lid_open_deg": 40,
+   "lid_open_note": "max flip for the review render; the parcel shelf above the well limits it"
+  },
+  "steep_lid_nz": 0.5,
+  "steep_rim_inset": -0.008,
+  "undertray": {
+   "color": "#2A2B2D",
+   "split_d": "(F0+F1)/2",
+   "ray_dist": 1.5,
+   "corner_pull": 0.05,
+   "grow_rings": 0,
+   "grow_max_z": 0.45,
+   "_note": "body_shell faces with a skateboard part directly above them stay with the skateboard (lift-clean exploded view)",
+   "max_iter": 8,
+   "min_gap": 0.002,
+   "sweep_step": 0.0125,
+   "sweep_steps": 48
+  }
+ },
+ "cabin": {
+  "_note": "Stage 2.4 cabin (lifts with the body); expressions of body anchors as in internals",
+  "floor": {
+   "z": [
+    "FLZ+0.0005",
+    "FLZ+0.0155"
+   ],
+   "d": [
+    "F0-0.095",
+    "F1+0.116"
+   ],
+   "side_clearance": 0.015
+  },
+  "seat_front": {
+   "h_point": [
+    0.357,
+    "FA+1.177",
+    "SEATZ+0.174"
+   ],
+   "width": 0.5,
+   "cushion_d": [
+    "FA+0.709",
+    "FA+1.259"
+   ],
+   "cushion_z": [
+    "SEATZ+0.03",
+    "SEATZ+0.16"
+   ],
+   "back_bottom": [
+    "FA+1.259",
+    "SEATZ+0.1"
+   ],
+   "back_top": [
+    "FA+1.429",
+    "SEATZ+0.63"
+   ],
+   "back_thickness": 0.1,
+   "headrest": [
+    0.26,
+    0.16,
+    0.07
+   ],
+   "pedestal_z": "FLZ+0.015"
+  },
+  "seat_rear": {
+   "h_point": [
+    0.0,
+    "RA-0.5065",
+    "SEATZ+0.2103"
+   ],
+   "half_width": 0.6,
+   "cushion_d": [
+    "RA-0.908",
+    "RA-0.428"
+   ],
+   "cushion_z": [
+    "SEATZ+0.04",
+    "SEATZ+0.19"
+   ],
+   "back_bottom": [
+    "RA-0.428",
+    "SEATZ+0.13"
+   ],
+   "back_top": [
+    "RA-0.258",
+    "SEATZ+0.6"
+   ],
+   "back_thickness": 0.08,
+   "headrests_x": [
+    -0.38,
+    0.0,
+    0.38
+   ],
+   "headrest": [
+    0.2,
+    0.13,
+    0.07
+   ],
+   "back_half_width": 0.55
+  },
+  "dash": {
+   "d": [
+    "DWS-0.01",
+    "FA+0.749"
+   ],
+   "z": [
+    "BELT-0.16",
+    "BELT+0.04"
+   ],
+   "half_width": 0.7,
+   "d_note": "front edge just ahead of the windscreen base, so the space under the cowl is closed from the cabin"
+  },
+  "steering_wheel": {
+   "centre": [
+    0.357,
+    "FA+0.849",
+    "SEATZ+0.52"
+   ],
+   "tilt_deg": 24,
+   "ring_r": 0.17,
+   "tube_r": 0.016,
+   "hub_r": 0.05
+  },
+  "door_inner": {
+   "d": [
+    "DWS+0.012",
+    "DHG-0.023"
+   ],
+   "z_floor": "FLZ+0.02",
+   "inset": 0.02,
+   "thickness": 0.008,
+   "sill_ledge": 0.06,
+   "x_min_cargo": "XIN-0.0103",
+   "d_note": "starts just behind the windscreen base (cabin opening); ahead of it the cowl / bonnet skin is closed"
+  },
+  "seat_raise": 0.07,
+  "cargo_cover": {
+   "_note": "2.4: soft roll-out cargo cover replaces the saloon parcel shelf",
+   "d0": "RA-0.24",
+   "z": "BELT-0.07",
+   "thickness": 0.006,
+   "sag": 0.01,
+   "side_clearance": 0.03,
+   "rear_clearance": 0.04,
+   "max_half_width": 0.7
+  }
+ },
+ "metadata": {
+  "_note": "explode offsets in car frame [x,d,z]",
+  "body": [
+   0,
+   0,
+   0.9
+  ],
+  "cabin": [
+   0,
+   0,
+   0.55
+  ],
+  "motor": 0.15,
+  "wheel": 0.12
+ },
+ "export": {
+  "draco": {
+   "level": 7,
+   "position_bits": 14,
+   "normal_bits": 10,
+   "texcoord_bits": 12,
+   "color_bits": 10,
+   "generic_bits": 12
+  },
+  "_note": "Draco quantisation: 14-bit positions (~0.3 mm on a 4 m car) keeps the split seams (body/undertray, lids) closed"
+ },
+ "doors": {
+  "_note": "door shut lines: slots cut along the traced lines (both sides)",
+  "gap_width": 0.004,
+  "gap_depth": 0.006,
+  "top_below_belt": 0.002,
+  "bottom_z": 0.215
+ },
+ "rocker": {
+  "_note": "gloss-black strip below the doors, between the arches",
+  "top_z": 0.225,
+  "min_abs_x": 0.55
+ },
+ "details": {
+  "repeater_lift": 0.0015,
+  "marker_lift": 0.0012,
+  "handle_height": 0.026,
+  "handle_slope": 0.0,
+  "handle_groove_width": 0.003,
+  "corner_slot_x": 0.665,
+  "corner_slot_z": [
+   0.235,
+   0.335
+  ],
+  "corner_slot_width": 0.014,
+  "rear_reflector_z": 0.4,
+  "rear_reflector_x": [
+   0.58,
+   0.74
+  ],
+  "rear_reflector_h": 0.018,
+  "intake_mesh": {
+   "half_width": 0.55,
+   "pitch": 0.04,
+   "slope": 1.0,
+   "margin": 0.008,
+   "bar_width": 0.004,
+   "bar_height": 0.003
+  }
+ }
 }

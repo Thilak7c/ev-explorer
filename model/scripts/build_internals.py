@@ -1,7 +1,9 @@
-"""Stage 2.2 — internal parts, cabin and metadata on top of the Stage 2.1e body.
+"""Stage 2.2/2.4 — internal parts, cabin and metadata on top of the body (2.4: compact crossover re-fit).
 
 Input : model/build/ev_body.blend (from build_body.py), model/build/build_info.json,
-        model/spec/style.json (+ reference.json for the axle numbers)
+        model/spec/style.json (+ reference_y.json for the axle numbers)
+Every internal position in style.json is an expression of body anchors (axles, floor opening, underside, beltline,
+windscreen base, liftgate hinge, charge port ...), resolved here, so the parts re-fit when the body changes.
 Output: model/build/ev_car.blend (data-only save, no local paths)
 Run   : blender.exe -b --factory-startup --python model/scripts/build_internals.py
 Deterministic and rerunnable: starts from an empty scene, appends the body collections and rebuilds
@@ -10,8 +12,8 @@ only the internal collections.
 Collections
   SKATEBOARD  stays on the ground in the exploded view (battery, frame, suspension, motors, shafts,
               wheels, HV cable)
-  BODY        lifts off (the 2.1e exterior incl. mirrors, frunk/trunk tubs, heat pump, sub-trunk)
-  CABIN       lifts with the body (floor, seats, dash, steering wheel, door inner panels, parcel shelf)
+  BODY        lifts off (the exterior incl. mirrors, liftgate, frunk/trunk tubs, heat pump, sub-trunk)
+  CABIN       lifts with the body (floor, seats, dash, steering wheel, door inner panels, cargo cover)
   MARKERS     charge_port + anchor_<part> empties (callout points, parented to their part)
 
 All geometry is designed in the CAR FRAME (x right+, d back from the nose, z up) and converted once.
@@ -24,11 +26,62 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.dirname(HERE)
 ST = json.load(open(os.path.join(MODEL, "spec", "style.json"), encoding="utf-8"))
-REF = json.load(open(os.path.join(MODEL, "spec", "reference.json"), encoding="utf-8"))
+REF = json.load(open(os.path.join(MODEL, "spec", "reference_y.json"), encoding="utf-8"))
 INFO = json.load(open(os.path.join(MODEL, "build", "build_info.json"), encoding="utf-8"))
 IN_BLEND = os.path.join(MODEL, "build", "ev_body.blend")
 OUT_BLEND = os.path.join(MODEL, "build", "ev_car.blend")
-SY, IN, CA, MD = ST["systems"], ST["internals"], ST["cabin"], ST["metadata"]
+SY, MD = ST["systems"], ST["metadata"]
+
+# ============================================================== body anchors (car frame) + expression resolver
+import ast
+_CH, _SP, _SF = REF["chassis"], REF["side_profile_points"], REF["side_features"]
+_F0, _F1 = INFO["floor_open_d"]
+_bot = [r for r in REF["silhouettes"]["side_profile_centreline"] if _F0 <= r["d"] <= _F1]
+ANC = dict(FA=_CH["front_axle_d"], RA=_CH["rear_axle_d"], AXZ=_CH["axle_height"], F0=_F0, F1=_F1,
+         ZU=min(r["bottom_z"] for r in _bot),
+         XIN=min(a["x_in"] for a in INFO["arches"].values()), XTI=REF["wheels"]["FL"]["tyre_x_inner"],
+         DWS=_SP["windscreen_base"]["d"], DHG=INFO["liftgate"]["hinge"][1],
+         HTB=min(p[2] for p in INFO["liftgate"]["hole_poly"]), BELT=_SP["beltline_z"], BD=_SP["b_pillar_d"],
+         DCF=float(np.mean([p[0] for p in _SF["door_cut_front"]])),
+         CPX=INFO["charge_port"]["point"][0], CPD=INFO["charge_port"]["point"][1], CPZ=INFO["charge_port"]["point"][2],
+         HFR=INFO["frunk"]["hole_d"][0], HFRR=INFO["frunk"]["hole_d"][1], TAIL=4.0,
+         GC=REF["ground_clearance"]["value"])
+_allrows = REF["silhouettes"]["side_profile_centreline"]
+_zb = lambda d0, d1: max(r["bottom_z"] for r in _allrows if d0 <= r["d"] <= d1)
+ANC["XFE"] = INFO["floor_open_width_ratio"] * REF["overall"]["width_body_excl_mirrors"] / 2   # floor-opening half-width
+ANC["ZBF"] = _zb(ANC["HFR"], ANC["FA"])                 # highest underside under the frunk well
+ANC["ZBR"] = _zb(ANC["RA"], ANC["TAIL"] - 0.15)         # highest underside under the sub-trunk
+ANC["FLZ"] = ANC["ZU"] + ST["internals"]["battery_pack"]["height"]
+ANC["SEATZ"] = ANC["FLZ"] + ST["cabin"]["seat_raise"]
+
+
+def _ev(expr):
+    """arithmetic on anchor names only (+ - * / parentheses, numbers)"""
+    def walk(n):
+        if isinstance(n, ast.Expression): return walk(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)): return float(n.value)
+        if isinstance(n, ast.Name) and n.id in ANC: return float(ANC[n.id])
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub): return -walk(n.operand)
+        if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+            l, r = walk(n.left), walk(n.right)
+            return l + r if isinstance(n.op, ast.Add) else l - r if isinstance(n.op, ast.Sub) else l * r if isinstance(n.op, ast.Mult) else l / r
+        raise ValueError(f"bad anchor expression: {expr}")
+    return walk(ast.parse(expr, mode="eval"))
+
+
+def resolve(v, key=""):
+    if isinstance(v, dict):
+        return {k: (x if k.startswith("_") or k.endswith("note") else resolve(x, k)) for k, x in v.items()}
+    if isinstance(v, list):
+        return [resolve(x, key) for x in v]
+    if isinstance(v, str) and key not in ("color",):
+        try: return _ev(v)
+        except (ValueError, SyntaxError): return v
+    return v
+
+
+IN, CA = resolve(ST["internals"]), resolve(ST["cabin"])
+print("ANCHORS", {k: round(v, 4) for k, v in ANC.items()})
 DRIVE_SIGN = -1.0 if ST.get("drive_side", "left") == "left" else 1.0       # car-left = x < 0
 
 
@@ -368,8 +421,9 @@ def mat(part, system_hex, rough=None):
 BV = IN["bevel"]
 # ---- a) battery pack: slab in the open floor, width follows the floor-opening edge (measured on body_shell)
 bm_ = bmesh.new(); bm_.from_mesh(OBJ["body_shell"].data)
-edge_pts = sorted({(round(v.co.y + 2.0, 4), abs(v.co.x)) for e in bm_.edges if e.is_boundary for v in e.verts if v.co.z < 0.2})
-side_z = sorted({(round(v.co.y + 2.0, 4), v.co.z) for e in bm_.edges if e.is_boundary for v in e.verts if v.co.z < 0.2 and abs(v.co.x) > 0.3})
+_zf = ANC["ZU"] + 0.06                                  # floor-opening edge lies just above the underside
+edge_pts = sorted({(round(v.co.y + 2.0, 4), abs(v.co.x)) for e in bm_.edges if e.is_boundary for v in e.verts if v.co.z < _zf})
+side_z = sorted({(round(v.co.y + 2.0, 4), v.co.z) for e in bm_.edges if e.is_boundary for v in e.verts if v.co.z < _zf and abs(v.co.x) > 0.3})
 bm_.free()
 ED = np.array(edge_pts)
 EZ = np.array(side_z)
@@ -535,7 +589,7 @@ def tub_surface(loops, floor_loop=None, floor_z=None):
 CAR_C = cb(0.0, 2.0, 0.45)
 
 
-T_LID = {"frunk": bvh_of([OBJ["frunk_lid"]]), "trunk": bvh_of([OBJ["trunk_lid"], OBJ["lights_rear_lid"]])}
+T_LID = {"frunk": bvh_of([OBJ["frunk_lid"]]), "liftgate": bvh_of([OBJ["liftgate"], OBJ["lights_rear_lid"]])}
 
 
 def ledge_point(p, c3, push, below, lid):
@@ -608,58 +662,49 @@ loops = [Llip, L0, L0b, L1,
 V, F = tub_surface(loops, loops[-1], zf_dp)
 frunk_tub = to_object("frunk_tub", MB().add(V, F, 1), [mat("frunk_tub", SY["storage"]), mat("frunk_tub_inner", lighten(SY["storage"], SY["inner_lighten"]))],
                       C_BODY, outward=False)
-orient_to(frunk_tub, lambda c, n: n.z if c.z < 0.6 and (abs(c.x) < 0.4) else 0.0)          # floors face up (into the cavity)
+orient_to(frunk_tub, lambda c, n: n.z if c.z < sh["floor_z"] + 0.08 and (abs(c.x) < 0.4) else 0.0)          # floors face up (into the cavity)
 solidify(frunk_tub, wt, -1.0, mat_offset=-1, rim_offset=-1)
 
 # ---- j) heat pump behind the frunk tub's rear wall
 HP = IN["heat_pump"]
 hx, (hd0, hd1), (hz0, hz1) = HP["x"], HP["d"], HP["z"]
 mb = MB().add(*rbox((0, (hd0 + hd1) / 2, (hz0 + hz1) / 2), (2 * hx, hd1 - hd0, hz1 - hz0), 0.02))
-for s, zz in ((-1, 0.6), (1, 0.5)):
+for s, zz in ((-1, hz0 + 0.73 * (hz1 - hz0)), (1, hz0 + 0.27 * (hz1 - hz0))):
     mb.add(*cyl((s * (hx - 0.01), (hd0 + hd1) / 2, zz), (s * (hx + 0.05), (hd0 + hd1) / 2, zz), HP["pipe_r"], 14))
     mb.add(*cyl((s * (hx + 0.045), (hd0 + hd1) / 2, zz), (s * (hx + 0.06), (hd0 + hd1) / 2, zz), HP["pipe_r"] * 1.4, 14))
 heat_pump = to_object("heat_pump", mb, [mat("heat_pump", SY["thermal"])], C_BODY)
 heat_pump["note"] = HP["note"]
 
-# ---- k) trunk tub + cabin parcel shelf over its front part
+# ---- k) trunk tub (cargo well) under the liftgate: open top at the liftgate opening's bottom edge
 TT = IN["trunk_tub"]; wt_t = TT["wall"]
-hole_t = hole_loop_car("trunk")
+hole_t = hole_loop_car("liftgate")
 HT = np.array(hole_t)
-hole_front_d = float(HT[:, 1].min())
 CEN_T = (0.0, (TT["d"][0] + TT["d"][1]) / 2)
-PS = CA["parcel_shelf"]
-
-
-# hole_poly order (build_body): deck-front run (x left->right) 0..40, right side 41..130, tail bottom 131..171, left side 172..261
-NXH = 41
-HF = HT[:NXH]
-
-
-def hole_front_edge(x):
-    """deck-front edge of the trunk hole at x (d, z), outer-surface level"""
-    i = np.argsort(HF[:, 0]); xs, ds_, zs = HF[i, 0], HF[i, 1], HF[i, 2]
-    x = min(max(x, xs[0]), xs[-1])
-    return float(np.interp(x, xs, ds_)), float(np.interp(x, xs, zs))
-
-
-def shelf_z(x):
-    return hole_front_edge(x)[1] - PS["below_hole_edge"]
-
-
+# hole_poly order (build_body): front run (x left->right) 0..40, right side 41..130, bottom run 131..171, left side 172..261
+NXH = 41; NSIDE = 90
+I_B0, I_B1 = NXH + NSIDE, NXH + NSIDE + NXH
+HE_t, HD_t, HL_t = skin_runs(hole_t, TT["flange_clear"], TT["lip_width"], TT["lip_below_skin"], "liftgate", TT["flange_drop"])
 TA_x, TA_d0, TA_d1 = TT["x"] - wt_t, TT["d"][0] + wt_t, TT["d"][1] - wt_t
 ST_ = IN["sub_trunk"]
 SB_x, SB_d0, SB_d1 = ST_["x"], ST_["d"][0], ST_["d"][1]          # sub-trunk OUTER = trunk-floor hole
-# top loop: shelf underside ahead of the hole (tub runs forward under the parcel shelf), hole edge behind it
-HE_t, HD_t, HL_t = skin_runs(hole_t, TT["flange_clear"], TT["lip_width"], TT["lip_below_skin"], "trunk", TT["flange_drop"])
-z_sh_under = lambda x: shelf_z(x) - PS["thickness"] - 0.003
-front_run = [(x, TA_d0, z_sh_under(x)) for x in np.linspace(-TA_x, TA_x, 41)]
-side_r = [(TA_x, d, z_sh_under(TA_x)) for d in np.linspace(TA_d0, hole_front_d - 0.002, 25)]
-side_l = [(-TA_x, d, z_sh_under(-TA_x)) for d in np.linspace(hole_front_d - 0.002, TA_d0, 25)]
-T0 = polar_sample(front_run + side_r + HE_t[NXH:] + side_l, CEN_T, THETAS)
-Tlip = polar_sample(front_run + side_r + HL_t[NXH:] + side_l, CEN_T, THETAS)
-T0b = polar_sample(front_run + side_r + HD_t[NXH:] + side_l, CEN_T, THETAS)
-hole_mask = [p[1] > hole_front_d + 0.001 for p in T0]
-Tlip = [lp if m else p for lp, p, m in zip(Tlip, T0, hole_mask)]                  # lip only along the hole
+rim_b = HE_t[I_B0:I_B1]                                         # rim under the liftgate's bottom edge (x right -> left)
+Z_TOP = min(p[2] for p in rim_b) - TT["top_below_opening"]
+xr = max(p[0] for p in rim_b); xl_ = min(p[0] for p in rim_b)
+d_rim = lambda xx: float(np.interp(xx, sorted(p[0] for p in rim_b), [p[1] for p in sorted(rim_b)]))
+front_run = [(x, TA_d0, Z_TOP) for x in np.linspace(-TA_x, TA_x, 41)]
+side_r = [(TA_x + (xr - TA_x) * smoothstep(t), TA_d0 + (d_rim(xr) - 0.01 - TA_d0) * t, Z_TOP) for t in np.linspace(0, 1, 30)[1:-1]]
+side_l = [(-TA_x - (-xl_ - TA_x) * smoothstep(t), TA_d0 + (d_rim(xl_) - 0.01 - TA_d0) * t, Z_TOP) for t in np.linspace(1, 0, 30)[1:-1]]
+
+
+def tub_loop(rim):
+    return polar_sample(front_run + side_r + list(rim) + side_l, CEN_T, THETAS)
+
+
+T0 = tub_loop(rim_b)
+Tlip = tub_loop(HL_t[I_B0:I_B1])
+T0b = tub_loop(HD_t[I_B0:I_B1])
+hole_mask = [p[1] > min(q[1] for q in rim_b) - 0.001 and p[2] > Z_TOP + 0.001 for p in T0]
+Tlip = [lp if m else p for lp, p, m in zip(Tlip, T0, hole_mask)]                  # lip only along the opening
 T0b = [q if m else (p[0], p[1], p[2] - 0.001) for p, q, m in zip(T0, T0b, hole_mask)]
 
 
@@ -682,12 +727,6 @@ def tail_hw(d, z):
     return h if h is not None else 9.0
 
 
-def TA_loop(shrink, z):
-    poly = rr_outline(TA_x - shrink, TA_d0 + shrink, TA_d1 - shrink, max(TT["corner_r"] - shrink, 0.006), max(TT["rear_corner_r"] - shrink, 0.006), 30)
-    out = polar_sample([(p[0], p[1], z) for p in poly], CEN_T, THETAS)
-    return out
-
-
 TB_loop = lambda grow, z: polar_sample([(p[0], p[1], z) for p in rr_outline(SB_x + grow, SB_d0 - grow, SB_d1 + grow, max(ST_["corner_r"] + grow, 0.006),
                                                                              max(ST_["corner_r"] + grow, 0.006), 30)], CEN_T, THETAS)
 zf_t = TT["floor_z"]
@@ -696,7 +735,7 @@ loops_t = [Tlip, T0, T0b, T1, shrink_t(T0b, DT, lambda p: zf_t + rr_), shrink_t(
 V, F = loft(loops_t)
 trunk_tub = to_object("trunk_tub", MB().add(V, F, 1), [mat("trunk_tub", SY["storage"]), mat("trunk_tub_inner", lighten(SY["storage"], SY["inner_lighten"]))],
                       C_BODY, outward=False)
-orient_to(trunk_tub, lambda c, n: n.z if (c.z < 0.56 and abs(c.x) < 0.4) else 0.0)
+orient_to(trunk_tub, lambda c, n: n.z if (c.z < zf_t + 0.04 and abs(c.x) < 0.4) else 0.0)
 solidify(trunk_tub, wt_t, -1.0, mat_offset=-1, rim_offset=-1)
 
 # ---- l) sub-trunk well behind motor_rear + its lid
@@ -867,17 +906,17 @@ for nm, s in (("door_inner_L", -1.0), ("door_inner_R", 1.0)):
     for d in dds:
         bz = belt_z(d, s)
         bz = bz_prev if bz is None else bz
-        bz = 0.80 if bz is None else bz
+        bz = ANC["BELT"] if bz is None else bz
         bz_prev = bz
         z_lo = max(DI["z_floor"], arch_top(d) + 0.02)
-        z_hi = bz - 0.012
+        z_hi = min(bz, ANC["BELT"]) - 0.012                     # never above the shoulder (the canopy leans inward there)
         row = []
         for z in np.linspace(z_lo, z_hi, nz):
             h = ray_x(T_BODY, d, z, s)
             xx = (h if h is not None else 0.75) - DI["inset"]
             row.append((s * xx, d, z))
         xl = abs(row[-1][0])
-        x_in = max(xl - DI["sill_ledge"], 0.556) if d > IN["trunk_tub"]["d"][0] - 0.05 else xl - DI["sill_ledge"]
+        x_in = max(xl - DI["sill_ledge"], DI["x_min_cargo"]) if d > IN["trunk_tub"]["d"][0] - 0.05 else xl - DI["sill_ledge"]
         row.append((s * x_in, d, z_hi))
         rows.append(row)
     V, F = loft(rows, closed=False)
@@ -886,30 +925,31 @@ for nm, s in (("door_inner_L", -1.0), ("door_inner_R", 1.0)):
     solidify(ob, DI["thickness"], 1.0)
     door_panels[nm] = ob
 
-# parcel shelf: from behind the rear seat to the trunk hole's deck edge, under the rear glass
-shelf_rows = []
-nxs = 41
-for d in np.linspace(PS["d0"], hole_front_d, 30):
+# cargo cover (2.4, replaces the saloon parcel shelf): thin soft panel over the cargo well, from behind the rear
+# seat back to just ahead of the closed liftgate, held inside the body sides; slight sag between its side rails
+CC = CA["cargo_cover"]
+T_LG = bvh_of([OBJ["liftgate"], OBJ["glass"], OBJ["body_shell"]])
+
+
+def cc_rear(x):
+    h = T_LG.ray_cast(cb(x, CC["d0"] + 0.05, CC["z"]), Vector((0, 1, 0)), 2.0)
+    return (to_car(h[0])[1] if h[0] is not None else ANC["TAIL"] - 0.1) - CC["rear_clearance"]
+
+
+cc_rows = []
+nxs = 33
+d_end = min(cc_rear(x) for x in np.linspace(-0.4, 0.4, 9))
+for d in np.linspace(CC["d0"], d_end, 24):
+    hs = [ray_x(T_SKIN, d, CC["z"] + dz_, sd_) for dz_ in (-0.01, 0.02) for sd_ in (1, -1)]
+    hw = min([h for h in hs if h is not None] + [CC["max_half_width"]]) - CC["side_clearance"]
     row = []
     for u in np.linspace(-1, 1, nxs):
-        zx = shelf_z(abs(u) * 0.6)
-        hs = [ray_x(T_SKIN, dd_, zz_, sd_) for dd_ in (d, min(d + 0.03, hole_front_d - 0.03)) for zz_ in (zx - 0.02, zx + 0.01) for sd_ in (1, -1)]
-        hw = min([h for h in hs if h is not None] + [PS["max_half_width"]]) - PS["side_clearance"]
-        x = u * hw
-        dfe, zfe = hole_front_edge(abs(x))
-        if abs(x) <= float(np.abs(HT[:, 0]).max()) - 0.005:
-            dd = min(d, dfe - 0.008)                                    # rear lip rises to just under the deck ledge (ahead of the hole flange)
-            zl = ray_z(T_BODY, x, dfe - 0.006, zfe + 0.03, False)
-            zl = (zfe - 0.02) if (zl is None or zl < zfe - 0.05) else zl
-            z = zx if dd < dfe - 0.03 else zx + (zl - 0.004 - zx) * smoothstep((dd - (dfe - 0.03)) / 0.028)
-        else:
-            dd = min(d, hole_front_d); z = zx
-        row.append((x, dd, z))
-    shelf_rows.append(row)
-V, F = loft(shelf_rows, closed=False)
-parcel = to_object("parcel_shelf", MB().add(V, F), [mat("parcel_shelf", SY["cabin_dark"], 0.6)], C_CAB, outward=False, sharp_deg=70)
-orient_to(parcel, lambda c, n: n.z)
-solidify(parcel, PS["thickness"], -1.0)
+        row.append((u * hw, d, CC["z"] - CC["sag"] * (1 - u * u)))
+    cc_rows.append(row)
+V, F = loft(cc_rows, closed=False)
+cargo_cover = to_object("cargo_cover", MB().add(V, F), [mat("cargo_cover", SY["cabin_dark"], 0.8)], C_CAB, outward=False, sharp_deg=70)
+orient_to(cargo_cover, lambda c, n: n.z)
+solidify(cargo_cover, CC["thickness"], -1.0)
 
 # ============================================================== undertray: underbody faces that stay with the skateboard
 # Any body_shell face with a skateboard part directly above it (vertical ray from its centre or corners) would sweep
@@ -988,7 +1028,7 @@ print("UNDERTRAY faces", len(sel), "front", len(ut_front.data.polygons), "rear",
 EXB = MD["body"]; EXC = MD["cabin"]
 LABELS = {
     "body_shell": ("body", "Body shell"), "glass": ("body", "Glass"), "mirrors": ("body", "Mirrors"),
-    "frunk_lid": ("body", "Frunk lid"), "trunk_lid": ("body", "Boot lid"), "lights_front": ("body", "Headlights"),
+    "frunk_lid": ("body", "Frunk lid"), "liftgate": ("body", "Liftgate"), "lights_front": ("body", "Headlights"),
     "lights_rear": ("body", "Tail lights"), "lights_rear_lid": ("body", "Tail lights"),
     "frunk_tub": ("storage", "Frunk"), "trunk_tub": ("storage", "Boot"), "sub_trunk": ("storage", "Sub-trunk"),
     "sub_trunk_lid": ("storage", "Sub-trunk lid"), "heat_pump": ("thermal", "Heat pump"),
@@ -998,7 +1038,7 @@ LABELS = {
     "undertray_front": ("structure", "Undertray"), "undertray_rear": ("structure", "Undertray"),
     "cabin_floor": ("cabin", "Cabin"), "seat_FL": ("cabin", "Front seat"), "seat_FR": ("cabin", "Front seat"),
     "seat_rear": ("cabin", "Rear seat"), "dash": ("cabin", "Dashboard"), "steering_wheel": ("cabin", "Steering wheel"),
-    "door_inner_L": ("cabin", "Door trim"), "door_inner_R": ("cabin", "Door trim"), "parcel_shelf": ("cabin", "Parcel shelf"),
+    "door_inner_L": ("cabin", "Door trim"), "door_inner_R": ("cabin", "Door trim"), "cargo_cover": ("cabin", "Cargo cover"),
 }
 for k in ("FL", "FR", "RL", "RR"):
     LABELS["suspension_" + k] = ("structure", "Suspension")
@@ -1070,17 +1110,22 @@ mn, mx = bbox_car(battery); anchor("battery_pack", ((mn[0] + mx[0]) / 2, (mn[1] 
 for k in ("motor_front", "motor_rear"):
     mn, mx = bbox_car(OBJ[k]); anchor(k, (mx[0], IN[k]["d"], IN[k]["z"]))                    # outer (gearbox) side
 mn, mx = bbox_car(frunk_tub); anchor("frunk_tub", (0.0, (IN["frunk_tub"]["deep"]["d"][0] + IN["frunk_tub"]["deep"]["d"][1]) / 2, IN["frunk_tub"]["deep"]["floor_z"] + 0.30))
-anchor("trunk_tub", (0.0, 3.2, IN["trunk_tub"]["floor_z"] + 0.15))
+anchor("trunk_tub", (0.0, (IN["trunk_tub"]["d"][0] + IN["trunk_tub"]["d"][1]) / 2 - 0.15, IN["trunk_tub"]["floor_z"] + 0.15))
 anchor("sub_trunk", (0.0, (SB_d0 + SB_d1) / 2, ST_["floor_z"] + 0.12))
 mn, mx = bbox_car(heat_pump); anchor("heat_pump", (0.0, (mn[1] + mx[1]) / 2, mx[2]))
-anchor("skateboard_frame", (-(SF["rail_x"][1]), 1.9, SF["rail_z"][1]))
+anchor("skateboard_frame", (-(SF["rail_x"][1]), (SF["rail_d"][0] + SF["rail_d"][1]) / 2, SF["rail_z"][1]))
 anchor("hv_cable_skateboard", tuple(HV["path_skateboard"][3]))
-anchor("cabin_floor", (0.0, 2.3, 0.75))
+anchor("cabin_floor", (0.0, (CF["d"][0] + CF["d"][1]) / 2 + 0.3, ANC["SEATZ"] + 0.45))
 cp = OBJ["charge_port"].matrix_world.translation
-anchor("body_shell", (0.0, 2.3, 1.2))
+anchor("body_shell", (0.0, (CF["d"][0] + CF["d"][1]) / 2 + 0.3, REF["side_profile_points"]["roof_peak"]["z"] - 0.15))
 e = bpy.data.objects.new("anchor_charge_port", None); e.empty_display_type = "SPHERE"; e.empty_display_size = 0.03
 C_MRK.objects.link(e); e.location = cp; e.parent = OBJ["body_shell"]; e.matrix_parent_inverse = OBJ["body_shell"].matrix_world.inverted()
 e["anchor_of"] = "charge_port"; e["label"] = "Charge port"
+
+# resolved anchors + internal/cabin numbers travel with the file (the review reads them; no paths inside)
+scene["anchors"] = json.dumps({k: round(v, 5) for k, v in ANC.items()})
+scene["internals_resolved"] = json.dumps(IN)
+scene["cabin_resolved"] = json.dumps(CA)
 
 # ============================================================== save
 tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons) if o.type == "MESH" else 0
